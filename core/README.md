@@ -2,20 +2,20 @@
 
 `core/` 提供可独立选用的通用能力。游戏可以直接调用某个模块，也可以通过 `gameplay/` 组合多个模块。单独校验配置、运行状态机或执行图搜索时，都无需启动引擎、创建游戏世界或连接服务器。
 
-> **设计阶段**　以下 25 项能力的规划用于说明职责、用法和验收条件，尚未提供可调用的实现。所有模块沿用[项目设计原则](../README.md#四设计原则)。
+> **设计阶段**　以下 25 个模块目录用于说明职责、用法和验收条件，尚未提供可调用的实现。所有模块沿用[项目设计原则](../README.md#四设计原则)。
 
 ## 模块索引
 
-按类别查找能力，按模块选择依赖。打开类别可查看模块分工。
+按类别查找能力，按模块选择依赖。打开类别可查看模块分工，打开模块可查看使用和扩展示例。
 
 | 类别 | 职责 | 模块 |
 | --- | --- | --- |
-| [基础工具](foundation/README.md) | 计算、计时、事件通知与运行诊断 | 数学、时间与计时器、随机数、事件、诊断 |
-| [数据管理](data/README.md) | 管理定义、格式、版本与存储 | 配置、反射、序列化、资源管理、热更新、持久化 |
-| [模拟运行](runtime/README.md) | 组织对象、隔离世界、安排模拟执行 | 实体与组件、世界管理、任务调度、模拟控制 |
-| [空间与导航](spatial/README.md) | 查询周围对象、检测碰撞、规划路径 | 空间查询、物理、导航 |
-| [逻辑与决策](logic/README.md) | 描述条件、状态、行为和目标选择 | 状态机、行为树、决策与规划、表达式 |
-| [网络与同步](network/README.md) | 传输消息、同步状态、校正预测 | 网络传输、状态同步、预测与校正 |
+| [基础工具](foundation/README.md) | 计算、计时、事件通知与运行诊断 | [数学](foundation/math/README.md)、[时间与计时器](foundation/time/README.md)、[随机数](foundation/random/README.md)、[事件](foundation/event/README.md)、[诊断](foundation/diagnostics/README.md) |
+| [数据管理](data/README.md) | 管理定义、格式、版本与存储 | [配置](data/config/README.md)、[反射](data/reflection/README.md)、[序列化](data/serialization/README.md)、[资源管理](data/resource/README.md)、[热更新](data/hot_reload/README.md)、[持久化](data/persistence/README.md) |
+| [模拟运行](runtime/README.md) | 组织对象、隔离世界、安排模拟执行 | [实体与组件](runtime/ecs/README.md)、[世界管理](runtime/world/README.md)、[任务调度](runtime/scheduler/README.md)、[模拟控制](runtime/simulation/README.md) |
+| [空间与导航](spatial/README.md) | 查询周围对象、检测碰撞、规划路径 | [空间查询](spatial/query/README.md)、[物理](spatial/physics/README.md)、[导航](spatial/navigation/README.md) |
+| [逻辑与决策](logic/README.md) | 描述条件、状态、行为和目标选择 | [状态机](logic/state_machine/README.md)、[行为树](logic/behavior_tree/README.md)、[决策与规划](logic/decision/README.md)、[表达式](logic/expression/README.md) |
+| [网络与同步](network/README.md) | 传输消息、同步状态、校正预测 | [网络传输](network/transport/README.md)、[状态同步](network/replication/README.md)、[预测与校正](network/prediction/README.md) |
 
 ## 职责与依赖
 
