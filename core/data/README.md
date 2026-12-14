@@ -8,7 +8,7 @@
 
 | 模块 | 职责 |
 | --- | --- |
-| [配置（`config/`）](config/README.md) | 输入已解码的数据和字段校验规则，获取解析后的定义或带来源的错误。加载配置无需创建实体或启动文件监听。 |
+| [配置（`config/`）](config/README.md) | 解析模板继承、引用和字段覆盖，校验后生成可共享的只读定义。 |
 | [反射（`reflection/`）](reflection/README.md) | 描述类型、字段、单位和可读写范围，供校验与调试查询。 |
 | [序列化（`serialization/`）](serialization/README.md) | 在内存数据与文本或二进制格式之间转换，返回解码位置和错误原因。 |
 | [资源管理（`resource/`）](resource/README.md) | 按资源标识加载、复用和释放资源，管理缓存与引用的生命周期。 |
