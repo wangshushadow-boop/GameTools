@@ -1,8 +1,73 @@
 # 开源项目选型与参考
 
-[四类游戏场景](README.md) · [项目复用原则](../README.md#开源复用) · [物品与流转](../gameplay/economy/README.md)
+[框架设计](framework.md) · [架构导读](README.md) · [项目复用原则](../README.md#开源复用) · [物品与流转](../gameplay/economy/README.md)
 
-调研日期为 2026-12-14。下面区分上游提供的能力与 GameTools 的接入建议。本轮核对了官方文档、仓库和部分源码，尚未下载依赖、编译或压测。项目名旁的许可证是调研线索，正式引入时按实际版本检查代码、数据、工具和传递依赖。
+2026-12-14 初选，2026-12-15 对照六篇导读和 `GameTools-OpenSource.html` 复核。已核对重点项目的资料，未逐项验证全部版本、许可证和平台兼容性，尚未下载依赖、编译或压测。正式引入时按实际版本检查代码、数据、工具和传递依赖。
+
+## 从选型表到项目依赖
+
+HTML 中的 56 个项目共 117 条能力记录，分别标为源码拷贝 37 条、原库集成 37 条、借鉴设计 39 条和独立服务 4 条。下表按 GameTools 的实际用途重新分组。列在一起的候选通常只需选择一个，也可以全部跳过。
+
+**按调用方选用的模块引入依赖。** 容器规则无需网络或存储。需要真实传输、持久化或批量计算时，分别选择满足目标平台和[公开接口约定](framework.md#模块对外承诺什么)的实现。第三方能独立解决的问题优先复用。
+
+| 需求 | 选型表中的候选 | GameTools 的决定与验证条件 |
+| --- | --- | --- |
+| 行为测试 | [doctest](https://github.com/doctest/doctest)、GoogleTest | 首选 doctest 验证数值、拒绝与重试。已有测试框架则沿用。需要复杂替身时再比较 GoogleTest |
+| 文件配置 | [nlohmann/json](https://json.nlohmann.me/integration/)、[yaml-cpp](https://github.com/jbeder/yaml-cpp)、toml++、TinyXML-2 | 首次读文件时选一种。沿用当前 YAML 示例优先试 yaml-cpp，若内容工具输出 JSON 则优先试 nlohmann/json。解析树止于解码边界 |
+| 批量实体与调度 | Flecs、EnTT、Taskflow | 优先按下文做对照。只有独立任务确实值得并行时才评估 Taskflow，不为同一个世界叠加三套调度 |
+| 状态、决策与脚本 | HFSM2、BehaviorTree.CPP、Lua、sol2 | 先用简单状态转换。层级、行为树或脚本分别按实际内容选择。脚本返回动作请求，写入仍由游戏裁决 |
+| 存档 | SQLite、SQLiteCpp、cereal | 单份存档先验证恢复。需要事务或条件查询时优先试 SQLite。封装层与对象归档按需选，存档版本由项目控制 |
+| 协议与压缩 | Protobuf、FlatBuffers、LZ4、Zstandard | 跨语言消息与大批只读数据分别比较，先记录实际包大小、解析和复制开销。没有带宽或空间压力时跳过压缩 |
+| 数学、物理与导航 | GLM、Box2D、Jolt Physics、Recast Navigation | 引擎可用时优先复用。独立服务端按二维、三维和地图类型选所需能力。碰撞体、场景句柄不传给 Gameplay |
+| 异步与文件变化 | Asio、libuv、efsw | 接入已有事件循环。收到变化只产生候选版本，校验与发布仍由项目控制。网络超时不使用暂停中的游戏时钟 |
+| 网络与在线服务 | GameNetworkingSockets、ENet、libdatachannel、Nakama | 原生客户端先比较前两者，浏览器互通另评估数据通道。只有在线服务需求明确时再部署 Nakama |
+| 调试与诊断 | {fmt}、spdlog、Dear ImGui、ImPlot、Tracy、magic_enum | 先用结构化结果定位拒绝原因。按需接入日志、调试面板或耗时采样。枚举名不能代替稳定的存档键 |
+| 平台与资源 | SDL 3、raylib、miniaudio、stb_image、meshoptimizer | 归引擎接入、离线导入或独立示例。无画面服务器和基础规则测试无需链接 |
+| 架构与游戏侧候选 | Cataclysm-DDA、OpenRCT2、Widelands、Mindustry、GGPO、OpenRA、OpenTTD、DDNet、Luanti、TrinityCore、Godot、Bevy、O3DE、Wesnoth | 完整游戏和引擎不作为 公共模块的默认依赖。[Luanti](luanti-integration.md)可以在游戏仓库单独验证。Godot、Bevy、O3DE、Wesnoth 的输入映射、依赖更新、字段编辑和剧情事件留到对应需求出现时 |
+
+## 源码与依赖怎样进入仓库
+
+HTML 的分类是候选用法。即便标注为“源码拷贝”，也需要结合目标版本、文件许可和依赖关系重新判断。下列目录与构建目标均为建议，尚未建包。
+
+| 优先顺序 | 适用情形 | 交付与维护 |
+| --- | --- | --- |
+| 1. 直接链接 | 上游已有可独立构建的库，平台和行为符合需求 | 优先用包管理器或 CMake 目标。允许从本地已安装包构建。使用 [FetchContent](https://cmake.org/cmake/help/latest/module/FetchContent.html) 时固定提交或压缩包校验值 |
+| 2. 原样收录 | 需要离线构建，或上游提供单头、合并源码 | 例如 [SQLite 官方合并版](https://www.sqlite.org/amalgamation.html)。按版本放在 `third_party/<name>/`，保留上游原件、许可和说明。单独构建，关闭该后端时无需下载或链接 |
+| 3. 摘取独立实现 | 只需要小范围功能，依赖可列清，能够脱离原项目测试 | 记录原文件、依赖文件、版权与改动，保留可复现补丁和上游测试。若仍需模拟原引擎、脚本系统或全局注册表，回到整库或其他候选 |
+| 4. 自行实现差异 | 上游只能解决部分需求，或引入成本高于维护通用规则 | 限于必要行为，例如会话换绑、状态可见范围、提交与回包的时序。优先复用传输、存储和压缩算法 |
+
+**最小记录**　每个选用的组件记录上游 URL、版本和校验值、文件清单、直接和传递许可、分发材料、启用方式、目标平台、补丁及验证命令。升级时先用干净上游版本重放补丁，再跑禁用构建、启用构建、协议与旧存档兼容、故障恢复和性能对照。失败时保留上一版和可恢复的数据副本。
+
+### 按模块选择实现
+
+| 能力 | 首选验证 | 选择或停止的依据 |
+| --- | --- | --- |
+| 网络传输 | 原生双端可控时试 [GameNetworkingSockets](https://github.com/ValveSoftware/GameNetworkingSockets)，需要轻量可靠 UDP 时对照 [ENet](https://github.com/lsalzman/enet) | 先让真实目标客户端完成握手、收发和重连。两端都用 UDP 不代表协议互通。引擎已有匹配协议时直接接入，避免同时维护两套连接 |
+| 序列化 | 有跨语言客户端时优先试 [Protobuf](https://github.com/protocolbuffers/protobuf) | 用新旧消息与同一批快照验证兼容性和耗时，只有解码复制构成瓶颈时再对照 FlatBuffers |
+| 存储 | 单进程先用 SQLite 合并版 | 检查事务中断、唯一结果、写等待和重启时间。多人同时在线并不直接要求分布式存储 |
+| 诊断与测试 | doctest 运行无引擎测试，按需加入 spdlog、Tracy | 先能定位模块、输入与结果。业务可附加世界或请求信息。关闭采样后再计量发布性能 |
+| 世界与模拟 | 使用现有宿主的容器和时钟，按负载试 Flecs、Taskflow 或 [Luanti 路线](luanti-integration.md) | 三者分别解决实体组织、并行任务、体素引擎需求。逐项依据[性能与兼容性基线](framework.md#性能与兼容性验证)验证 |
+
+### 哪些能力值得带进设计
+
+| 参考 | 借鉴点 | 落地用例 |
+| --- | --- | --- |
+| [Cataclysm-DDA 的数据继承](https://docs.cataclysmdda.org/JSON/JSON_INHERITANCE.html) | 区分继承、覆盖和集合修改 | [配置](../core/data/config/README.md)先采用明确的覆盖语义，来源要能追溯到定义和字段。需要列表增删时再扩展 |
+| [OpenRCT2 的操作执行](https://github.com/OpenRCT2/OpenRCT2/blob/develop/src/openrct2/actions/GameActionRunner.cpp)与[同格竞争](OpenTTD.md#两家公司同时铺轨) | 对同一个操作分别考虑检查与实际执行 | 放置预览可显示费用，正式操作必须重新读取地块与库存 |
+| [Widelands 的需求与运输](https://github.com/widelands/widelands/blob/1cbe8aa45b3b3e5626b36257944184aad6af5da5/src/economy/request.cc)与[OpenTTD 的货运结算](OpenTTD.md#收入与中转结算) | 拆开需求、实际转移和最终收益 | 预留不增加库存，发货转成在途，抵达后才计入目标仓。中转不能提前重复结算 |
+| [Mindustry 的电力网络](https://github.com/Anuken/Mindustry/blob/19a0f40d44514f4802a8b79770456e7e32e34da0/core/src/mindustry/world/blocks/power/PowerGraph.java) | 区分网络供能与单机生产进度 | 停电时游戏传入零工作量。只有线路断开影响局部机器时才需要连通网络 |
+| [GGPO](https://github.com/pond3r/ggpo)与[DDNet 的校正](DDNet.md#客户端预测与校正) | 比较整局回滚和局部重演的状态范围 | 小型确定性对战可试整局回滚。大世界优先局部预测，库存交易和奖励不参与重演 |
+
+### 阅读源码时先对齐版本
+
+同名项目在选型表和导读中可能对应不同提交。表中列出两份材料记录的提交前缀。复现源码路径时跟随对应文档的固定链接，比较机制时保留版本差异，不推断两个版本逐行一致。
+
+| 项目 | HTML 的提交前缀 | 仓库导读的提交前缀 |
+| --- | --- | --- |
+| [TrinityCore](TrinityCore.md) | `41e42a9a5a` | `41e42a9a5a` |
+| [Luanti](Luanti.md) | `d4692a50d0` | `b9f2853b39` |
+| [DDNet](DDNet.md) | `0e7ca0de30` | `ff1e4dbd35` |
+| [OpenTTD](OpenTTD.md) | `14ec60f248` | `2630900f33` |
 
 ## 选型结论
 
@@ -11,7 +76,8 @@
 | [Flecs](#flecs) | 首个可选 ECS 后端候选 | 同一批作物或区域对象用普通数据和 ECS 各跑一次 |
 | [EnTT](#其他可选后端) | 只需组件存储时的备选 | 引擎已有调度，需要轻量注册表 |
 | [TrinityCore](#trinitycore) | 参考服务端领域模型，独立实现项目规则 | 生物模板与放置记录、物品与背包位置、有限库存 |
-| [Luanti、Minetest Game、OpenRA、Expresso](#物品与生产的参考项目) | 参考玩法边界与失败用例 | 满仓、返还物、工单暂停与退料、网格容器 |
+| [Luanti 核心](luanti-integration.md) | 游戏仓库可验证整套体素引擎，工具库先复用设计 | 区块卸载、迟到确认、跨玩家访问与持久恢复 |
+| [Minetest Game、OpenRA、Expresso](#物品与生产的参考项目) | 参考玩法边界与失败用例 | 满仓、返还物、工单暂停与退料、网格容器 |
 | [SQLite、Recast、GameNetworkingSockets、Nakama](#其他可选后端) | 分别评估本地存储、导航、传输和外部服务 | 需要具体能力时单独验证，不作为统一安装包 |
 
 ## Flecs
@@ -26,6 +92,7 @@
 | 模板与实例 | 由 Core 配置解析继承、引用和版本。适配层可把已解析定义映射为预制体。可变位置、生命和生长进度按实例持有 | 同时维护两套模板覆盖顺序，改一株作物影响整片田 |
 | 关系与位置 | 可用关系查询地块归属或队伍。背包位置仍由容器维护，查询索引从已提交状态生成 | 两个模块分别写同一事实 |
 | 推进与调度 | 宿主手动调用系统，或按阶段交给 Flecs 流水线。每个任务只安排一处 | 同一步计两次冷却、重复产出 |
+| 变化与通知 | [Flecs 查询变化检测](https://www.flecs.dev/flecs/Queries.html)按表追踪组件变化，可用来跳过没有变化的批次。具体对象的变更与收件人由已确认的操作和同步规则决定 | 把表变化误当作每个实例都变化，或把组件观察回调当作成交凭据 |
 | 构建 | 将 [Flecs 构建配置](https://www.flecs.dev/flecs/BuildingFlecs.html)限制在可选目标内，未启用时基础模块不需要其头文件 | 小型项目被迫引入整套运行环境 |
 
 ### 如何决定是否采用
