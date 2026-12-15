@@ -2,6 +2,7 @@
 
 | 从哪里开始 | 阅读内容 |
 | --- | --- |
+| [Flecs 与 Luanti 源码复用指南](third_party/README.md) | 从固定提交追踪源码与测试，查阅 [Flecs 接入方案](third_party/flecs/integration.md)和 [Luanti 移植清单](third_party/luanti/migration.md) |
 | [模块接口与运行位置](framework.md#模块对外承诺什么) | 同一个模块怎样用于客户端预览、单机结算、联机裁决和离线验证 |
 | [Luanti 核心复用评估](luanti-integration.md) | 哪些做法值得采用，哪些代码依赖引擎，何时由游戏直接采用 Luanti |
 | [GameTools 框架设计](framework.md) | 六篇导读如何影响模块职责、操作提交、同步与恢复 |

@@ -18,15 +18,15 @@
 
 ## 核心模块能否单独拿出来
 
-仓库导读基于 [b9f2853b39](https://github.com/luanti-org/luanti/tree/b9f2853b39cef24b8c10b419a831c2819728486d)。下表同时标出用于交叉查看头文件依赖的上游主分支。两者可能不同，实际摘取前需要在同一固定版本重查。这里没有进行独立编译。
+仓库导读和下表均基于 [b9f2853b39](https://github.com/luanti-org/luanti/tree/b9f2853b39cef24b8c10b419a831c2819728486d)。详细依赖、许可差异和验收用例见[源码移植清单](third_party/luanti/migration.md)。本次没有进行独立编译。
 
 | 源码与观察 | 适配判断 | GameTools 的选择 |
 | --- | --- | --- |
 | [ServerEnvironment](https://github.com/luanti-org/luanti/blob/b9f2853b39cef24b8c10b419a831c2819728486d/src/serverenvironment.cpp)同时使用地图、节点定义、脚本和服务端对象 | 活动区域机制很有用，直接引入整个环境会牵连游戏运行方式 | [世界管理](../core/runtime/world/README.md)维护实例生命周期。游戏分别决定哪些区域加载、模拟和允许访问 |
-| [MapBlock](https://github.com/luanti-org/luanti/blob/master/src/mapblock.h)关联节点元数据、静态对象和计时器 | 它包含体素世界的保存语义，作为通用区块容器代价较大 | 先保存区块键、修订号和游戏数据。确需体素编辑时再评估独立后端 |
-| [客户端块发送](https://github.com/luanti-org/luanti/blob/master/src/server/clientiface.cpp)依赖连接、数据包、地图和加载队列 | 值得借鉴候选、在途、确认和失效的区分 | [状态同步](../core/network/replication/README.md)按连接跟踪版本。过期确认不能覆盖更新的区块 |
-| [库存实现](https://github.com/luanti-org/luanti/blob/master/src/inventory.cpp)读取物品定义，包含旧物品兼容和序列化处理 | 整体迁入会带进物品格式和兼容负担 | 参考[多人箱子](Luanti.md#多人箱子案例)的检查步骤，用原有容器验收整批或部分转移 |
-| [噪声接口](https://github.com/luanti-org/luanti/blob/master/src/noise.h)引用引擎向量、异常与字符串工具 | 只需要噪声时可以使用独立实现 | 优先比较 [FastNoiseLite](https://github.com/Auburn/FastNoiseLite) 的 C++ 实现。游戏保存生成器版本、种子与玩家修改，不依赖新版本重新生成旧世界 |
+| [MapBlock](https://github.com/luanti-org/luanti/blob/b9f2853b39cef24b8c10b419a831c2819728486d/src/mapblock.h)关联节点元数据、静态对象和计时器 | 它包含体素世界的保存语义，作为通用区块容器代价较大 | 先保存区块键、修订号和游戏数据。确需体素编辑时再评估独立后端 |
+| [客户端块发送](https://github.com/luanti-org/luanti/blob/b9f2853b39cef24b8c10b419a831c2819728486d/src/server/clientiface.cpp)依赖连接、数据包、地图和加载队列 | 值得借鉴候选、在途、确认和失效的区分 | [状态同步](../core/network/replication/README.md)按连接跟踪版本。过期确认不能覆盖更新的区块 |
+| [库存实现](https://github.com/luanti-org/luanti/blob/b9f2853b39cef24b8c10b419a831c2819728486d/src/inventory.cpp)读取物品定义，包含旧物品兼容和序列化处理 | 整体迁入会带进物品格式和兼容负担 | 参考[多人箱子](Luanti.md#多人箱子案例)的检查步骤，用原有容器验收整批或部分转移 |
+| [噪声接口](https://github.com/luanti-org/luanti/blob/b9f2853b39cef24b8c10b419a831c2819728486d/src/noise.h)引用引擎向量、异常与字符串工具 | 只需要噪声时可以使用独立实现 | 优先比较 [FastNoiseLite](https://github.com/Auburn/FastNoiseLite) 的 C++ 实现。游戏保存生成器版本、种子与玩家修改，不依赖新版本重新生成旧世界 |
 
 若未来发现可独立摘取的文件，先列出完整依赖，再检查能否在无 Luanti 头文件、全局设置与 Lua 环境的最小程序中完成相同行为测试。只有依赖、许可和升级成本都可接受时，才建议随可选模块收录。当前没有将上述核心文件列为直接复制项。
 
