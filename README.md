@@ -1,21 +1,28 @@
 # GameTools
 
-面向多款游戏的纯 C++17 静态库。模块接收普通数据，计算规则或算法结果。游戏项目管理引擎对象、网络权限、状态提交与存档。
+面向多款游戏的纯 C++20 静态库。模块接收普通数据，计算规则或算法结果。游戏项目管理引擎对象、网络权限、状态提交与存档。
 
 **当前可用**　[背包模块](modules/inventory/README.md)支持同类物品在两个堆栈之间的转移计算。[调用示例](examples/README.md)展示了如何链接已安装的库。其余模块仅有设计和目录。
 
 ## 构建与测试
 
-需要 CMake 3.20 或更高版本和 C++17 编译器，无需安装游戏引擎。以下命令在仓库根目录运行。
+在仓库根目录运行 [build.cmake](build.cmake)。Windows 和 Linux 共用同一条命令，脚本依次配置、编译、运行 CTest，通过后才安装。默认构建 Release。
 
-```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --parallel
-ctest --test-dir build -C Release --output-on-failure
-cmake --install build --config Release --prefix "$PWD/out"
+```sh
+cmake -P build.cmake
+cmake -DCONFIG=Debug -P build.cmake
 ```
 
-安装后，公开头文件位于 `out/include/gametools/`，静态库位于 `out/lib/`。编译器、平台和构建配置需与调用方兼容。使用 CMake 源码集成时，可通过 `add_subdirectory` 引入平级路径后链接 `GameTools::GameTools`。
+| 平台 | 构建环境 | Release 静态库 |
+| --- | --- | --- |
+| Windows x64 | VS 2022 17.14、MSVC v143 14.44、Windows SDK，建议 CMake 3.31+ | `out/Win64/Release/lib/GameTools.lib` |
+| Linux x86_64 | Clang 20.1.8、Make、CMake 3.20+ | `out/Linux/Release/lib/libGameTools.a` |
+
+Linux 按顺序使用 `CXX` 指定的编译器、`LINUX_MULTIARCH_ROOT` 下的 x86_64 编译器或 PATH 内的 `clang++-20`、`clang++`。脚本会检查版本。Windows 与 WSL 共享源码时，在各自的终端执行。
+
+构建缓存放在 `build/<平台>/<工具链>/<配置>/`，安装目录为 `out/<平台>/<配置>/`，其中包含 `include/gametools/` 和 `lib/`。切换编译器版本只需调整脚本顶部对应的平台配置。
+
+库本身支持 CMake 3.20+ 和其他 C++20 编译器。源码集成可用 `add_subdirectory` 引入后链接 `GameTools::GameTools`，调用目标会继承 C++20 要求。自定义构建请为每套工具链指定独立的 `build/` 子目录。
 
 ## 和游戏项目一起使用
 
