@@ -5,6 +5,7 @@
 | [Flecs 与 Luanti 源码复用指南](third_party/README.md) | 从固定提交追踪源码与测试，查阅 [Flecs 接入方案](third_party/flecs/integration.md)和 [Luanti 移植清单](third_party/luanti/migration.md) |
 | [模块接口与运行位置](framework.md#模块对外承诺什么) | 同一个模块怎样用于客户端预览、单机结算、联机裁决和离线验证 |
 | [Luanti 核心复用评估](luanti-integration.md) | 哪些做法值得采用，哪些代码依赖引擎，何时由游戏直接采用 Luanti |
+| [Aftershock 调研与可破坏建筑设计](aftershock.md) | 区分游戏公开证据与候选方案，从墙体开洞、楼板分离追踪到多人同步和存档恢复 |
 | [GameTools 框架设计](framework.md) | 六篇导读如何影响模块职责、操作提交、同步与恢复 |
 | [四类游戏场景与验收](framework.md#四类游戏如何组合) | 农场与建造、大世界动作 RPG、对战和策略的最小组合与验证顺序 |
 | [开源项目选型](open_source.md#从选型表到项目依赖) | 将 56 个项目按用途归类，区分首期工具、可选后端与机制参考 |
