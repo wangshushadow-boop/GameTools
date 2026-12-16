@@ -1,62 +1,58 @@
 # GameTools
 
-GameTools 是供多款游戏按需接入的 **C++ 玩法模块库**。首个目标引擎是 Unreal Engine。优先复用引擎已有能力，适合独立计算的规则和算法可以留给未来的 Godot 项目复用。
+面向多款游戏的纯 C++17 静态库。模块接收普通数据，计算规则或算法结果。游戏项目管理引擎对象、网络权限、状态提交与存档。
 
-> **当前进度**　仓库已建立模块目录和验收场景，尚无可编译的插件。下面列出的是设计范围。
+**当前可用**　[背包模块](modules/inventory/README.md)支持同类物品在两个堆栈之间的转移计算。[调用示例](examples/README.md)展示了如何链接已安装的库。其余模块仅有设计和目录。
 
-## 与游戏项目如何分工
+## 构建与测试
 
-以玩家在自己的星球上搭建工坊为例，建造模块判断位置和支撑是否有效，背包模块检查能否扣料。游戏项目判断玩家是否有权施工，由服务端复核并一起提交占地与扣料结果。
+需要 CMake 3.20 或更高版本和 C++17 编译器，无需安装游戏引擎。以下命令在仓库根目录运行。
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+cmake --install build --config Release --prefix "$PWD/out"
+```
+
+安装后，公开头文件位于 `out/include/gametools/`，静态库位于 `out/lib/`。编译器、平台和构建配置需与调用方兼容。使用 CMake 源码集成时，可通过 `add_subdirectory` 引入平级路径后链接 `GameTools::GameTools`。
+
+## 和游戏项目一起使用
+
+将 [GalaxyHaven](https://github.com/wangshushadow-boop/GalaxyHaven) 与 GameTools 放在同一父目录下，各自独立提交。游戏仓库记录依赖版本，负责构建和链接本库。Unreal 的 `Build.cs`、组件、GAS、物理和网络代码归游戏工程。未来 Godot 工程也可以从同一套源码为目标平台重新编译。
 
 ```mermaid
 flowchart TD
-    A["游戏项目 · 如 Nautilus"] --> B["客户端 · 放置预览"]
-    A --> C["专用服务器 · 权限与提交"]
-    B --> D["GameTools · 建造"]
-    C --> D
-    C --> E["GameTools · 背包"]
-    D --> F["Unreal Engine · 碰撞查询"]
-    C --> G["游戏存档 · 建筑与库存"]
+    G["游戏项目"] --> E["引擎组件、场景与网络"]
+    G --> A["游戏规则与权威提交"]
+    A --> T["GameTools · 纯 C++ 计算"]
+    U["独立单元测试"] --> T
 ```
 
-具体任务、物品数值、星球所有权、客户端表现和服务端部署由游戏仓库维护。[查看建造联机验证场景](examples/README.md)
+## 模块索引
 
-## 模块目录
-
-| 模块 | 目录 | 负责的能力 |
+| 模块 | 计算范围 | 状态 |
 | --- | --- | --- |
-| [物品与背包](modules/inventory/README.md) | `inventory` | 堆叠、容量、槽位与物品转移 |
-| [装备](modules/equipment/README.md) | `equipment` | 装备槽、穿戴限制与属性来源 |
-| [战斗](modules/combat/README.md) | `combat` | 技能执行、命中结算与效果应用 |
-| [合成与生产](modules/crafting/README.md) | `crafting` | 配方校验、材料消耗与产出 |
-| [经济与交易](modules/economy/README.md) | `economy` | 报价、支付与交易结算 |
-| [任务](modules/quest/README.md) | `quest` | 目标计数、进度与领奖条件 |
-| [建造](modules/building/README.md) | `building` | 吸附、占地、支撑与放置校验 |
-| [破坏](modules/destruction/README.md) | `destruction` | 结构失稳判定与破坏表现 |
-| [体素](modules/voxel/README.md) | `voxel` | 分块存储、局部编辑与网格更新 |
-| [星球](modules/planet/README.md) | `planet` | 球面坐标、局部朝向与地表分区 |
+| [背包](modules/inventory/README.md) | 单堆栈转移、容量与堆叠规则 | 单堆栈转移已实现 |
+| [装备](modules/equipment/README.md) | 装备槽匹配与替换规则 | 规划 |
+| [战斗](modules/combat/README.md) | 伤害与减免公式 | 规划 |
+| [合成与生产](modules/crafting/README.md) | 材料汇总与批次产出 | 规划 |
+| [经济与交易](modules/economy/README.md) | 交易报价与收支计算 | 规划 |
+| [任务](modules/quest/README.md) | 任务目标计数与状态转换 | 规划 |
+| [建造](modules/building/README.md) | 吸附、占地与支撑判定 | 规划 |
+| [结构破坏](modules/destruction/README.md) | 支撑关系与结构失稳 | 规划 |
+| [体素](modules/voxel/README.md) | 分块索引与局部编辑 | 规划 |
+| [星球](modules/planet/README.md) | 球面坐标与地表分区 | 规划 |
 
-## 开发原则
+## 模块约定
 
-- **引擎优先。** 移动预测、网络复制、物理、动画和导航沿用 UE。战斗优先扩展 GAS，破坏表现优先使用 Chaos。
-- **按需组合。** 模块显式声明依赖，避免循环引用。游戏项目选择需要的模块，并负责跨模块操作的提交与恢复。
-- **按成本复用。** 能直接处理已有数据的计算可以提取为独立 C++。若跨引擎抽象会增加逐帧复制、类型转换或额外调度，保留引擎原生实现。
-- **先验证再抽象。** 用实际场景比较耗时、分配和复制量。等第二个引擎有明确接入需求时再补适配代码。
+- 每个模块包含 `include/`、`src/`、`tests/` 和一份说明。公开头文件按 `gametools/<模块名>/` 组织，测试由根目录 [tests](tests/CMakeLists.txt) 注册。
+- 对外明确输入范围、单位、结果、错误和状态归属。高频路径优先直接调用与只读视图，避免隐式分配、复制和全局状态。
+- 只提取有实际复用价值的计算。保留引擎现有的物理、动画、调度与同步能力，不为兼容性再封装一套引擎。
+- 新增模块时同步维护 CMake 编译、头文件安装和测试。模块可以独立验证，具体游戏的数值、资源和部署策略留在调用方。
 
-## 目录约定
+## 研究资料
 
-| 路径 | 内容 |
-| --- | --- |
-| `modules/<名称>/README.md` | 模块职责、边界和验收场景 |
-| `modules/<名称>/unreal/` | UE 插件及其源码，按功能实现 |
-| `modules/<名称>/tests/` | 模块规则测试与验证用例 |
-| `modules/<名称>/shared/` | 可选，按需提取不依赖引擎的 C++ 算法 |
-| `modules/<名称>/godot/` | 可选，实际接入 Godot 时创建 |
-| [examples/](examples/README.md) | 多模块集成场景 |
-| [docs/](docs/README.md) | 原有技术调研和历史设计资料 |
+[文档索引](docs/README.md) · [Aftershock](docs/aftershock.md) · [专用服务器](docs/Dedicated-Server.md) · [Luanti](docs/Luanti.md)
 
-## 参考资料
-
-[Aftershock](docs/aftershock.md) · [专用服务器](docs/Dedicated-Server.md) · [Luanti](docs/Luanti.md) · [全部研究资料](docs/README.md)
-
-`docs/` 保留原文。旧文中的 `common/`、`core/`、`gameplay/` 属于早期方案。需要沿旧链接阅读时，请从[整理前的文档快照](https://github.com/wangshushadow-boop/GameTools/tree/e9ad5147cc79f51015d2231e0059bfc65b44fe41/docs)进入。当前开发以本页和各模块说明为准。
+`docs/` 保留原始研究与历史方案。涉及旧版 `common/`、`core/`、`gameplay/` 的相对链接可从[历史快照](https://github.com/wangshushadow-boop/GameTools/tree/e9ad5147cc79f51015d2231e0059bfc65b44fe41/docs)阅读。

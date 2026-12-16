@@ -1,20 +1,24 @@
-# 联机建造工坊
+# 单堆栈转移
 
-[GameTools](../README.md) · 集成验收设计，尚未提供可运行工程
+[GameTools](../README.md) · [接口定义](../modules/inventory/include/gametools/inventory/transfer.hpp)
 
-本场景组合[建造](../modules/building/README.md)与[背包](../modules/inventory/README.md)，验证占地、扣料与重复请求处理。
+来源有 5 件，目标已有 8 件，上限 10 件。请求转入 3 件时，默认整笔拒绝，允许部分转移时可转入 2 件。
 
-## 初始条件
+```cpp
+#include <gametools/inventory/transfer.hpp>
 
-两名玩家都有建造权限，各持有 10 份木材。目标地块空闲，建造一间工坊消耗 4 份木材。数值仅用于本场景。
+int main() {
+    using namespace gametools::inventory;
+    const auto plan = plan_transfer(5, 8, 10, 3, TransferPolicy::AllowPartial);
+    return plan.status == TransferStatus::Success && plan.quantity == 2 ? 0 : 1;
+}
+```
 
-## 操作与预期
+将示例保存为 `transfer.cpp`。在仓库根目录完成首页的构建和安装后，可以用以下命令独立验证头文件和静态库。
 
-| 操作 | 预期结果 |
-| --- | --- |
-| 两名玩家同时预览目标地块 | 两端可以预览，库存保持不变 |
-| 两端同时提交建造 | 服务端确认一个请求，地块上只有一间工坊。成功者剩 6 份木材，另一人仍有 10 份 |
-| 成功者因回包丢失重发同一请求 | 返回原结果，不重复生成工坊或扣料 |
-| 两人断线后重连 | 工坊位置、归属与各自库存和服务端一致 |
+```bash
+c++ -std=c++17 -Iout/include transfer.cpp out/lib/libGameTools.a -o build/transfer
+./build/transfer
+```
 
-游戏项目负责识别重复请求，并保证建筑和库存一起保存。单个模块的失败场景见各自的说明。
+返回的计划不会修改库存。服务端在提交前要重新检查权限、物品类型和槽位版本，并同时更新来源和目标。
