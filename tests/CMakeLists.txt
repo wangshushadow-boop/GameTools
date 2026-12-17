@@ -12,5 +12,6 @@ endif()
 
 if(TARGET GameTools::Math)
     gametools_test(math.space ../modules/math/tests/space_test.cpp Math)
+    gametools_precise_math(math.space)
     gametools_test(aggregate.rotate ../examples/rotate.cpp GameTools)
 endif()

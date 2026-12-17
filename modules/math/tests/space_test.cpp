@@ -37,8 +37,12 @@ int main() {
         check(q && near({q->x, q->y, q->z}, {0.5, -0.5, 0.5}) && q->w == 0.5, __LINE__);
     }
     check(!normalized(Vec3{}), __LINE__);
-    check(!normalized(Vec3{1, nan, 0}), __LINE__);
-    check(!normalized(Vec3{0, 0, inf}), __LINE__);
+    for (double invalid : {nan, inf, -inf}) {
+        check(!normalized(Vec3{1, invalid, 0}), __LINE__);
+        check(!rotate({}, {0, 0, invalid}), __LINE__);
+        check(!normalized(Quat{invalid, 0, 0, 1}), __LINE__);
+        check(!rotate({0, 0, 0, invalid}, {1, 0, 0}), __LINE__);
+    }
     for (Quat invalid : {Quat{0, 0, 0, 0}, Quat{0, nan, 0, 1}, Quat{0, 0, 0, inf}}) {
         check(!normalized(invalid), __LINE__);
         check(!rotate(invalid, {}), __LINE__);
@@ -54,7 +58,6 @@ int main() {
     }
     const auto zero = rotate({1, 2, 3, 4}, {});
     check(zero && near(*zero, {}), __LINE__);
-    check(!rotate({}, {0, nan, 1}), __LINE__);
     const auto flipped = rotate({1, 0, 0, 0}, {0, large, 0});
     check(flipped && flipped->y == -large, __LINE__);
     check(!rotate({0, 0, 1, 2}, {large, large, 0}), __LINE__);

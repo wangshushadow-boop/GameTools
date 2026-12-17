@@ -3,6 +3,12 @@ project(GameTools LANGUAGES CXX)
 
 include(cmake/Modules.cmake)
 
+# 不同构建目录的同名归档可能有相同时间戳。只在安装本库期间强制刷新。
+install(CODE [[
+    set(_gametools_saved_install_always "$ENV{CMAKE_INSTALL_ALWAYS}")
+    set(ENV{CMAKE_INSTALL_ALWAYS} 1)
+]])
+
 if(MSVC)
     add_compile_options(/utf-8)
 endif()
@@ -44,9 +50,28 @@ endfunction()
 gametools_module(Inventory modules/inventory/src/transfer.cpp)
 gametools_module(Math modules/math/src/space.cpp)
 
+# 只约束实际执行数学运算的编译单元，不改变调用方和其他模块的优化选项。
+function(gametools_precise_math target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /fp:precise)
+    elseif(CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang|IntelLLVM)$")
+        target_compile_options(${target} PRIVATE -fno-fast-math)
+    endif()
+endfunction()
+if(TARGET GameToolsMathObjects)
+    gametools_precise_math(GameToolsMathObjects)
+endif()
+
 set(package_dir lib/cmake/GameTools)
+# 新库就位后、覆盖旧的包导出之前，清理本次停用的模块。
+configure_file(cmake/PruneModules.cmake.in PruneModules.cmake @ONLY)
+install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/PruneModules.cmake")
 install(EXPORT GameToolsTargets NAMESPACE GameTools:: DESTINATION ${package_dir})
 install(FILES cmake/GameToolsConfig.cmake DESTINATION ${package_dir})
+install(CODE [[
+    set(ENV{CMAKE_INSTALL_ALWAYS} "${_gametools_saved_install_always}")
+    unset(_gametools_saved_install_always)
+]])
 
 if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
     include(CTest)

@@ -16,9 +16,13 @@
 
 Windows x64 的安装路径将 `Linux` 换成 `Win64`。可在 `-P` 前加 `-DCONFIG=Debug` 切换配置。Linux 下可用 `CXX=clang++ cmake -P build.cmake` 选择编译器，也可用 `-DCMAKE_TOOLCHAIN_FILE=绝对路径` 指定工具链。脚本按配置、模块组合和显式工具链参数隔离构建缓存。同一平台、配置和模块组合共用安装目录，需要并存多套二进制时请用独立的 CMake 构建目录和安装前缀。
 
+脚本在 `CXXFLAGS`、`LDFLAGS` 或 MSVC 的 `CL`、`_CL_` 改变时使用独立缓存。直接运行 `cmake -S ... -B ...` 时，CMake 只在首次配置时读取 `CXXFLAGS`，复用已有构建目录请显式传入 `-DCMAKE_CXX_FLAGS=...`。运行 `cmake -P tests/build_regression.cmake` 可独立验证缓存切换、快速浮点模式和同目录重装。
+
 ## 按需接入
 
 两项模块开关默认开启，至少保留一项。关闭的模块不参与编译、测试和安装。静态库 `GameTools` 包含全部已启用模块的目标文件，可直接供非 CMake 工程链接。模块库和聚合库复用同一份编译结果。
+
+使用 `cmake --install` 向同一前缀切换模块组合时，会更新聚合库和 CMake 导出，并清理上次安装中已停用模块的公开头文件和静态库。其他文件保留。
 
 | CMake 目标 | 静态库名（不含平台前后缀） | 用途 |
 | --- | --- | --- |

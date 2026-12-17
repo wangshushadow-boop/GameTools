@@ -1,13 +1,28 @@
 #include <gametools/math/space.hpp>
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 
 namespace gametools::math {
 namespace {
 
+bool is_finite(double value) noexcept {
+#if defined(__FAST_MATH__) || (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__) || defined(_M_FP_FAST)
+    // 直接编译源码时，快速浮点模式可将 isfinite 折叠为真。
+    // 通过可观察的整数读取保留 IEEE 754 指数检查，避免编译器反推浮点假设。
+    static_assert(std::numeric_limits<double>::is_iec559 && sizeof(double) == sizeof(std::uint64_t));
+    constexpr std::uint64_t exponent = 0x7ff0000000000000ULL;
+    const volatile auto bits = std::bit_cast<std::uint64_t>(value);
+    return (bits & exponent) != exponent;
+#else
+    return std::isfinite(value);
+#endif
+}
+
 bool is_finite(Vec3 v) noexcept {
-    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+    return is_finite(v.x) && is_finite(v.y) && is_finite(v.z);
 }
 
 double max_abs(Vec3 v) noexcept {
@@ -36,7 +51,7 @@ std::optional<Vec3> normalized(Vec3 v) noexcept {
 
 std::optional<Quat> normalized(Quat q) noexcept {
     const Vec3 axis{q.x, q.y, q.z};
-    if (!is_finite(axis) || !std::isfinite(q.w)) {
+    if (!is_finite(axis) || !is_finite(q.w)) {
         return std::nullopt;
     }
     const double scale = std::max(max_abs(axis), std::abs(q.w));

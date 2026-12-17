@@ -1,0 +1,32 @@
+# --prefix 和 DESTDIR 要到安装时才确定。不要执行安装目录中的脚本。
+function(gametools_prune_modules)
+    set(root "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}")
+    set(exports "${root}/lib/cmake/GameTools/GameToolsTargets.cmake")
+    if(NOT EXISTS "${exports}")
+        return()
+    endif()
+
+    set(disabled "@gametools_modules@")
+    list(REMOVE_ITEM disabled @gametools_enabled@)
+    foreach(module IN LISTS disabled)
+        file(STRINGS "${exports}" owned REGEX "^add_library[(]GameTools::${module} STATIC ")
+        if(NOT owned)
+            continue()
+        endif()
+
+        # 只删除本库的具体文件，不递归清空用户的 include 或 lib 目录。
+        string(TOLOWER "${module}" folder)
+        set(source "@CMAKE_CURRENT_SOURCE_DIR@/modules/${folder}/include")
+        file(GLOB_RECURSE headers RELATIVE "${source}" "${source}/gametools/${folder}/*")
+        list(TRANSFORM headers PREPEND "include/")
+        set(archive "lib/@CMAKE_STATIC_LIBRARY_PREFIX@GameTools${module}@CMAKE_STATIC_LIBRARY_SUFFIX@")
+        foreach(path IN ITEMS "${archive}" ${headers})
+            file(REMOVE "${root}/${path}")
+            if(EXISTS "${root}/${path}")
+                message(FATAL_ERROR "无法清理旧模块文件 ${root}/${path}")
+            endif()
+        endforeach()
+    endforeach()
+endfunction()
+
+gametools_prune_modules()
