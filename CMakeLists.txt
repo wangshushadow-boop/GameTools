@@ -5,6 +5,7 @@ include(cmake/Modules.cmake)
 
 # 不同构建目录的同名归档可能有相同时间戳。只在安装本库期间强制刷新。
 install(CODE [[
+    list(LENGTH CMAKE_INSTALL_MANIFEST_FILES _gametools_first_file)
     set(_gametools_saved_install_always "$ENV{CMAKE_INSTALL_ALWAYS}")
     set(ENV{CMAKE_INSTALL_ALWAYS} 1)
 ]])
@@ -63,12 +64,11 @@ if(TARGET GameToolsMathObjects)
 endif()
 
 set(package_dir lib/cmake/GameTools)
-# 新库就位后、覆盖旧的包导出之前，清理本次停用的模块。
-configure_file(cmake/PruneModules.cmake.in PruneModules.cmake @ONLY)
-install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/PruneModules.cmake")
 install(EXPORT GameToolsTargets NAMESPACE GameTools:: DESTINATION ${package_dir})
 install(FILES cmake/GameToolsConfig.cmake DESTINATION ${package_dir})
+install(SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/cmake/PruneModules.cmake")
 install(CODE [[
+    unset(_gametools_first_file)
     set(ENV{CMAKE_INSTALL_ALWAYS} "${_gametools_saved_install_always}")
     unset(_gametools_saved_install_always)
 ]])

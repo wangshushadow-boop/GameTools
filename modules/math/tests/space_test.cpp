@@ -24,18 +24,27 @@ int main() {
         }
     };
     constexpr double large = std::numeric_limits<double>::max();
+    constexpr double tiny = std::numeric_limits<double>::denorm_min();
     constexpr double small = std::numeric_limits<double>::min();
     constexpr double inf = std::numeric_limits<double>::infinity();
     constexpr double nan = std::numeric_limits<double>::quiet_NaN();
 
     const auto unit = normalized(Vec3{3, 0, -4});
     check(unit && near(*unit, {0.6, 0, -0.8}), __LINE__);
-    for (const double magnitude : {small, large}) {
+    for (const double magnitude : {tiny, small, large}) {
         const auto v = normalized(Vec3{0, -magnitude, 0});
         check(v && near(*v, {0, -1, 0}), __LINE__);
         const auto q = normalized(Quat{magnitude, -magnitude, magnitude, magnitude});
         check(q && near({q->x, q->y, q->z}, {0.5, -0.5, 0.5}) && q->w == 0.5, __LINE__);
     }
+    // 既覆盖全部分量均为次正规数，也覆盖与最小正规数混合的情况。
+    const auto subnormal = normalized(Vec3{-3 * tiny, 4 * tiny, 0});
+    check(subnormal && near(*subnormal, {-0.6, 0.8, 0}), __LINE__);
+    const auto mixed = normalized(Vec3{small, -small / 2, 0});
+    const double k = 1 / std::sqrt(5.0);
+    check(mixed && near(*mixed, {2 * k, -k, 0}), __LINE__);
+    const auto turn = rotate({0, tiny, 0, tiny}, {0, 0, -1});
+    check(turn && near(*turn, {-1, 0, 0}), __LINE__);
     check(!normalized(Vec3{}), __LINE__);
     for (double invalid : {nan, inf, -inf}) {
         check(!normalized(Vec3{1, invalid, 0}), __LINE__);

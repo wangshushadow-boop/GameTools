@@ -2,17 +2,19 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 
 namespace gametools::math {
 namespace {
 
+static_assert(std::numeric_limits<double>::is_iec559 && std::numeric_limits<double>::digits == 53);
+
 bool is_finite(double value) noexcept {
 #if defined(__FAST_MATH__) || (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__) || defined(_M_FP_FAST)
     // 直接编译源码时，快速浮点模式可将 isfinite 折叠为真。
     // 通过可观察的整数读取保留 IEEE 754 指数检查，避免编译器反推浮点假设。
-    static_assert(std::numeric_limits<double>::is_iec559 && sizeof(double) == sizeof(std::uint64_t));
     constexpr std::uint64_t exponent = 0x7ff0000000000000ULL;
     const volatile auto bits = std::bit_cast<std::uint64_t>(value);
     return (bits & exponent) != exponent;
@@ -33,34 +35,67 @@ Vec3 cross(Vec3 a, Vec3 b) noexcept {
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 }
 
+// 快速浮点环境可能将次正规数当作零。用整数提取尾数，等比例放大 2^1022。
+double lift_tiny(double x) noexcept {
+    const auto bits = std::bit_cast<std::uint64_t>(x);
+    const auto magnitude = bits & 0x7fffffffffffffffULL;
+    if (magnitude < (1ULL << 52)) {
+        const double scaled = static_cast<double>(magnitude) * 0x1p-52;
+        return (bits >> 63) ? -scaled : scaled;
+    }
+    return x * 0x1p1022;
+}
+
+template<std::size_t N>
+bool normalize(double (&values)[N]) noexcept {
+    double scale = 0;
+    for (double x : values) {
+        if (!is_finite(x)) {
+            return false;
+        }
+        scale = std::max(scale, std::abs(x));
+    }
+    // 同时处理次正规分量和相近的正规分量，保留它们之间的比例。
+    constexpr double tiny_limit = std::numeric_limits<double>::min() / std::numeric_limits<double>::epsilon();
+    if (scale < tiny_limit) {
+        scale = 0;
+        for (double& x : values) {
+            x = lift_tiny(x);
+            scale = std::max(scale, std::abs(x));
+        }
+    }
+    if (scale == 0) {
+        return false;
+    }
+
+    double sum = 0;
+    for (double& x : values) {
+        x /= scale;
+        sum += x * x;
+    }
+    const double inv_length = 1 / std::sqrt(sum);
+    for (double& x : values) {
+        x *= inv_length;
+    }
+    return true;
+}
+
 } // namespace
 
 std::optional<Vec3> normalized(Vec3 v) noexcept {
-    if (!is_finite(v)) {
+    double values[]{v.x, v.y, v.z};
+    if (!normalize(values)) {
         return std::nullopt;
     }
-    // 先按最大分量缩放，让平方和落在 [1, 3]，避免极大或极小的输入使长度失真。
-    const double scale = max_abs(v);
-    if (scale == 0) {
-        return std::nullopt;
-    }
-    v = {v.x / scale, v.y / scale, v.z / scale};
-    const double inv_length = 1 / std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-    return Vec3{v.x * inv_length, v.y * inv_length, v.z * inv_length};
+    return Vec3{values[0], values[1], values[2]};
 }
 
 std::optional<Quat> normalized(Quat q) noexcept {
-    const Vec3 axis{q.x, q.y, q.z};
-    if (!is_finite(axis) || !is_finite(q.w)) {
+    double values[]{q.x, q.y, q.z, q.w};
+    if (!normalize(values)) {
         return std::nullopt;
     }
-    const double scale = std::max(max_abs(axis), std::abs(q.w));
-    if (scale == 0) {
-        return std::nullopt;
-    }
-    q = {q.x / scale, q.y / scale, q.z / scale, q.w / scale};
-    const double inv_length = 1 / std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
-    return Quat{q.x * inv_length, q.y * inv_length, q.z * inv_length, q.w * inv_length};
+    return Quat{values[0], values[1], values[2], values[3]};
 }
 
 std::optional<Vec3> rotate(Quat rotation, Vec3 v) noexcept {
