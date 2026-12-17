@@ -2,7 +2,7 @@
 
 面向多款游戏的纯 C++20 静态库。模块接收普通数据，计算规则或算法结果。游戏项目管理引擎对象、网络权限、状态提交与存档。
 
-**当前可用**　[背包](modules/inventory/README.md)计算同类物品的堆栈转移数量。[空间数学](modules/math/README.md)提供双精度向量、四元数、归一化和旋转。其余模块仍处于设计阶段。
+**当前可用**　[背包](modules/inventory/README.md)计算同类物品的堆栈转移数量。[空间数学](modules/math/README.md)提供双精度向量、对数螺线、四元数、归一化和旋转。其余模块仍处于设计阶段。
 
 ## 构建与测试
 
@@ -53,7 +53,7 @@ flowchart TD
 
 | 模块 | 计算范围 | 状态 |
 | --- | --- | --- |
-| [空间数学](modules/math/README.md) | 坐标、向量与四元数 | 归一化和向量旋转已实现 |
+| [空间数学](modules/math/README.md) | 坐标、向量与四元数 | 对数螺线、归一化和向量旋转已实现 |
 | [背包](modules/inventory/README.md) | 单堆栈转移、容量与堆叠规则 | 单堆栈转移已实现 |
 | [装备](modules/equipment/README.md) | 装备槽匹配与替换规则 | 规划 |
 | [战斗](modules/combat/README.md) | 伤害与减免公式 | 规划 |

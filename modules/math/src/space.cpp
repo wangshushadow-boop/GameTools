@@ -82,6 +82,20 @@ bool normalize(double (&values)[N]) noexcept {
 
 } // namespace
 
+std::optional<Vec2> logarithmic_spiral_at_radius(
+    double radius, double reference_radius, double growth, double phase) noexcept {
+    if (!is_finite(radius) || !is_finite(reference_radius) || !is_finite(growth) ||
+        !is_finite(phase) || radius <= 0 || reference_radius <= 0 || growth == 0) {
+        return std::nullopt;
+    }
+    // 分别取对数，避免两个相差悬殊的半径直接相除时溢出。
+    const double angle = phase + (std::log(radius) - std::log(reference_radius)) / growth;
+    if (!is_finite(angle)) {
+        return std::nullopt;
+    }
+    return Vec2{radius * std::cos(angle), radius * std::sin(angle)};
+}
+
 std::optional<Vec3> normalized(Vec3 v) noexcept {
     double values[]{v.x, v.y, v.z};
     if (!normalize(values)) {
