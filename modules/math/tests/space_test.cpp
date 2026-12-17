@@ -1,0 +1,62 @@
+#include <gametools/math/space.hpp>
+#include <cmath>
+#include <cstdio>
+#include <initializer_list>
+#include <limits>
+
+using namespace gametools::math;
+
+namespace {
+
+bool near(Vec3 a, Vec3 b) {
+    return std::abs(a.x - b.x) < 1e-12 && std::abs(a.y - b.y) < 1e-12 &&
+           std::abs(a.z - b.z) < 1e-12;
+}
+
+} // namespace
+
+int main() {
+    int failures = 0;
+    const auto check = [&](bool ok, int line) {
+        if (!ok) {
+            std::fprintf(stderr, "space_test.cpp:%d\n", line);
+            ++failures;
+        }
+    };
+    constexpr double large = std::numeric_limits<double>::max();
+    constexpr double small = std::numeric_limits<double>::min();
+    constexpr double inf = std::numeric_limits<double>::infinity();
+    constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+
+    const auto unit = normalized(Vec3{3, 0, -4});
+    check(unit && near(*unit, {0.6, 0, -0.8}), __LINE__);
+    for (const double magnitude : {small, large}) {
+        const auto v = normalized(Vec3{0, -magnitude, 0});
+        check(v && near(*v, {0, -1, 0}), __LINE__);
+        const auto q = normalized(Quat{magnitude, -magnitude, magnitude, magnitude});
+        check(q && near({q->x, q->y, q->z}, {0.5, -0.5, 0.5}) && q->w == 0.5, __LINE__);
+    }
+    check(!normalized(Vec3{}), __LINE__);
+    check(!normalized(Vec3{1, nan, 0}), __LINE__);
+    check(!normalized(Vec3{0, 0, inf}), __LINE__);
+    for (Quat invalid : {Quat{0, 0, 0, 0}, Quat{0, nan, 0, 1}, Quat{0, 0, 0, inf}}) {
+        check(!normalized(invalid), __LINE__);
+        check(!rotate(invalid, {}), __LINE__);
+    }
+
+    const Vec3 forward{0, 0, -2};
+    const auto unchanged = rotate({}, forward);
+    check(unchanged && near(*unchanged, forward), __LINE__);
+    // 绕 +Y 正转四分之一圈，前方转向左侧。q 与 -q 表示相同旋转。
+    for (Quat rotation : {Quat{0, 1, 0, 1}, Quat{0, -3, 0, -3}}) {
+        const auto left = rotate(rotation, forward);
+        check(left && near(*left, {-2, 0, 0}), __LINE__);
+    }
+    const auto zero = rotate({1, 2, 3, 4}, {});
+    check(zero && near(*zero, {}), __LINE__);
+    check(!rotate({}, {0, nan, 1}), __LINE__);
+    const auto flipped = rotate({1, 0, 0, 0}, {0, large, 0});
+    check(flipped && flipped->y == -large, __LINE__);
+    check(!rotate({0, 0, 1, 2}, {large, large, 0}), __LINE__);
+    return failures ? 1 : 0;
+}

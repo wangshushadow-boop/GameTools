@@ -1,0 +1,13 @@
+include("${CMAKE_CURRENT_LIST_DIR}/GameToolsTargets.cmake")
+
+foreach(component IN LISTS GameTools_FIND_COMPONENTS)
+    if(TARGET GameTools::${component})
+        set(GameTools_${component}_FOUND TRUE)
+    else()
+        set(GameTools_${component}_FOUND FALSE)
+        if(GameTools_FIND_REQUIRED_${component})
+            set(GameTools_FOUND FALSE)
+            set(GameTools_NOT_FOUND_MESSAGE "GameTools component not installed: ${component}")
+        endif()
+    endif()
+endforeach()

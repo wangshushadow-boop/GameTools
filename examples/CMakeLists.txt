@@ -1,0 +1,16 @@
+cmake_minimum_required(VERSION 3.20)
+project(GameToolsExample LANGUAGES CXX)
+find_package(GameTools CONFIG REQUIRED)
+enable_testing()
+
+if(TARGET GameTools::Inventory)
+    add_executable(transfer transfer.cpp)
+    target_link_libraries(transfer PRIVATE GameTools::Inventory)
+    add_test(NAME transfer COMMAND transfer)
+endif()
+
+if(TARGET GameTools::Math)
+    add_executable(rotate rotate.cpp)
+    target_link_libraries(rotate PRIVATE GameTools::Math)
+    add_test(NAME rotate COMMAND rotate)
+endif()

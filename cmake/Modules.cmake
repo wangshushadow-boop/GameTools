@@ -1,0 +1,13 @@
+# 配置入口与一键构建共用同一份模块清单。
+set(gametools_modules Inventory Math)
+set(gametools_enabled "")
+foreach(module IN LISTS gametools_modules)
+    string(TOUPPER "${module}" key)
+    option(GAMETOOLS_BUILD_${key} "构建 GameTools::${module}" ON)
+    if(GAMETOOLS_BUILD_${key})
+        list(APPEND gametools_enabled "${module}")
+    endif()
+endforeach()
+if(NOT gametools_enabled)
+    message(FATAL_ERROR "GameTools 至少需要启用一个模块")
+endif()

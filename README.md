@@ -2,27 +2,36 @@
 
 面向多款游戏的纯 C++20 静态库。模块接收普通数据，计算规则或算法结果。游戏项目管理引擎对象、网络权限、状态提交与存档。
 
-**当前可用**　[背包模块](modules/inventory/README.md)支持同类物品在两个堆栈之间的转移计算。[调用示例](examples/README.md)展示了如何链接已安装的库。其余模块仅有设计和目录。
+**当前可用**　[背包](modules/inventory/README.md)计算同类物品的堆栈转移数量。[空间数学](modules/math/README.md)提供双精度向量、四元数、归一化和旋转。其余模块仍处于设计阶段。
 
 ## 构建与测试
 
-在仓库根目录运行 [build.cmake](build.cmake)。Windows 和 Linux 共用同一条命令，脚本依次配置、编译、运行 CTest，通过后才安装。默认构建 Release。
+需要 CMake 3.20+、支持 C++20 的编译器和对应的构建工具。默认由 CMake 选择本机工具链，可用 GCC、Clang 或 MSVC。游戏工程自行指定与引擎匹配的工具链。每次执行 [build.cmake](build.cmake) 依次配置、编译、运行 CTest，通过后才安装。
 
-```sh
-cmake -P build.cmake
-cmake -DCONFIG=Debug -P build.cmake
-```
-
-| 平台 | 构建环境 | Release 静态库 |
+| 构建内容 | 仓库根目录命令 | Linux 安装目录 |
 | --- | --- | --- |
-| Windows x64 | VS 2022 17.14、MSVC v143 14.44、Windows SDK，建议 CMake 3.31+ | `out/Win64/Release/lib/GameTools.lib` |
-| Linux x86_64 | Clang 20.1.8、Make、CMake 3.20+ | `out/Linux/Release/lib/libGameTools.a` |
+| 全部模块 | `cmake -P build.cmake` | `out/Linux/Release` |
+| 仅背包 | `cmake -DGAMETOOLS_BUILD_MATH=OFF -P build.cmake` | `out/Linux/inventory-only/Release` |
+| 仅空间数学 | `cmake -DGAMETOOLS_BUILD_INVENTORY=OFF -P build.cmake` | `out/Linux/math-only/Release` |
 
-Linux 按顺序使用 `CXX` 指定的编译器、`LINUX_MULTIARCH_ROOT` 下的 x86_64 编译器或 PATH 内的 `clang++-20`、`clang++`。脚本会检查版本。Windows 与 WSL 共享源码时，在各自的终端执行。
+Windows x64 的安装路径将 `Linux` 换成 `Win64`。可在 `-P` 前加 `-DCONFIG=Debug` 切换配置。Linux 下可用 `CXX=clang++ cmake -P build.cmake` 选择编译器，也可用 `-DCMAKE_TOOLCHAIN_FILE=绝对路径` 指定工具链。脚本按配置、模块组合和显式工具链参数隔离构建缓存。同一平台、配置和模块组合共用安装目录，需要并存多套二进制时请用独立的 CMake 构建目录和安装前缀。
 
-构建缓存放在 `build/<平台>/<工具链>/<配置>/`，安装目录为 `out/<平台>/<配置>/`，其中包含 `include/gametools/` 和 `lib/`。切换编译器版本只需调整脚本顶部对应的平台配置。
+## 按需接入
 
-库本身支持 CMake 3.20+ 和其他 C++20 编译器。源码集成可用 `add_subdirectory` 引入后链接 `GameTools::GameTools`，调用目标会继承 C++20 要求。自定义构建请为每套工具链指定独立的 `build/` 子目录。
+两项模块开关默认开启，至少保留一项。关闭的模块不参与编译、测试和安装。静态库 `GameTools` 包含全部已启用模块的目标文件，可直接供非 CMake 工程链接。模块库和聚合库复用同一份编译结果。
+
+| CMake 目标 | 静态库名（不含平台前后缀） | 用途 |
+| --- | --- | --- |
+| `GameTools::Inventory` | `GameToolsInventory` | 仅背包 |
+| `GameTools::Math` | `GameToolsMath` | 仅空间数学 |
+| `GameTools::GameTools` | `GameTools` | 全部已启用模块 |
+
+安装后将 `CMAKE_PREFIX_PATH` 指向安装目录。下例要求安装包中必须包含数学模块。也可将第一行替换为 `add_subdirectory(../GameTools GameTools-build)` 直接从平级源码构建。两种方式均传递 C++20 要求。完整示例见 [examples](examples/README.md)。
+
+```cmake
+find_package(GameTools CONFIG REQUIRED COMPONENTS Math)
+target_link_libraries(MyGame PRIVATE GameTools::Math)
+```
 
 ## 和游戏项目一起使用
 
@@ -40,6 +49,7 @@ flowchart TD
 
 | 模块 | 计算范围 | 状态 |
 | --- | --- | --- |
+| [空间数学](modules/math/README.md) | 坐标、向量与四元数 | 归一化和向量旋转已实现 |
 | [背包](modules/inventory/README.md) | 单堆栈转移、容量与堆叠规则 | 单堆栈转移已实现 |
 | [装备](modules/equipment/README.md) | 装备槽匹配与替换规则 | 规划 |
 | [战斗](modules/combat/README.md) | 伤害与减免公式 | 规划 |
@@ -54,9 +64,10 @@ flowchart TD
 ## 模块约定
 
 - 每个模块包含 `include/`、`src/`、`tests/` 和一份说明。公开头文件按 `gametools/<模块名>/` 组织，测试由根目录 [tests](tests/CMakeLists.txt) 注册。
+- 跨模块空间数据统一使用 [空间数学约定](modules/math/README.md)。右手系，+X 向右、+Y 向上、−Z 向前，长度、时间和角度分别用米、秒和弧度。引擎坐标、单位与手性转换留在调用方。
 - 对外明确输入范围、单位、结果、错误和状态归属。高频路径优先直接调用与只读视图，避免隐式分配、复制和全局状态。
 - 只提取有实际复用价值的计算。保留引擎现有的物理、动画、调度与同步能力，不为兼容性再封装一套引擎。
-- 新增模块时同步维护 CMake 编译、头文件安装和测试。模块可以独立验证，具体游戏的数值、资源和部署策略留在调用方。
+- 新增模块时在 [模块清单](cmake/Modules.cmake) 登记，在根 CMake 中调用 `gametools_module` 并补齐测试。模块可以独立验证，具体游戏的数值、资源和部署策略留在调用方。
 
 ## 研究资料
 

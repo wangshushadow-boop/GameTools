@@ -1,34 +1,24 @@
-# 单堆栈转移
+# 在 CMake 项目中调用 GameTools
 
-[GameTools](../README.md) · [接口定义](../modules/inventory/include/gametools/inventory/transfer.hpp)
+[示例工程](CMakeLists.txt)通过 `find_package(GameTools CONFIG REQUIRED)` 加载安装包，分别链接已安装的模块。需要全部已启用模块时，直接链接 `GameTools::GameTools` 即可。
 
-来源有 5 件，目标已有 8 件，上限 10 件。请求转入 3 件时，默认整笔拒绝，允许部分转移时可转入 2 件。
+| 示例 | 链接目标 | 预期结果 |
+| --- | --- | --- |
+| [单堆栈转移](transfer.cpp) | `GameTools::Inventory` | 目标还能放两件，请求转入三件并允许部分转移，计划转入两件 |
+| [向量旋转](rotate.cpp) | `GameTools::Math` | 绕 Y 轴旋转半圈，方向从 +X 变为 −X |
 
-```cpp
-#include <gametools/inventory/transfer.hpp>
+在[仓库根目录](../README.md)的 Bash 或 PowerShell 中运行以下命令。Windows 将 `Linux` 换成 `Win64`。库和示例使用同一套工具链。
 
-int main() {
-    using namespace gametools::inventory;
-    const auto plan = plan_transfer(5, 8, 10, 3, TransferPolicy::AllowPartial);
-    return plan.status == TransferStatus::Success && plan.quantity == 2 ? 0 : 1;
-}
+```sh
+cmake -P build.cmake
+cmake -S examples -B build/example -DCMAKE_BUILD_TYPE=Release "-DGameTools_DIR=$PWD/out/Linux/Release/lib/cmake/GameTools"
+cmake --build build/example --config Release
+ctest --test-dir build/example -C Release --output-on-failure --no-tests=error
 ```
 
-在仓库根目录运行 `cmake -P build.cmake` 完成 Release 构建和安装。将示例保存为 `build/transfer.cpp`，再用同一套工具链验证安装产物。
+只需要一个模块时，替换第一条命令和第二条命令中的安装目录。CTest 会自动选择对应的示例。
 
-Windows 使用 VS 2022 x64 开发者 PowerShell 和 MSVC 14.44。
-
-```powershell
-cl /std:c++20 /utf-8 /EHsc /MD /Iout/Win64/Release/include build/transfer.cpp out/Win64/Release/lib/GameTools.lib /Fobuild/transfer.obj /Febuild/transfer.exe
-.\build\transfer.exe
-```
-
-Linux 将 `CXX` 指向构建时使用的 Clang。使用 v26 SDK 时可直接执行以下命令，使用系统编译器时将第一行改为 `export CXX=clang++-20` 或实际路径。
-
-```bash
-export CXX="$LINUX_MULTIARCH_ROOT/x86_64-unknown-linux-gnu/bin/clang++"
-"$CXX" -std=c++20 -Iout/Linux/Release/include build/transfer.cpp out/Linux/Release/lib/libGameTools.a -o build/transfer
-./build/transfer
-```
-
-程序退出码为 0 表示验证通过。返回的计划不会修改库存。服务端在提交前要重新检查权限、物品类型和槽位版本，并同时更新来源和目标。
+| 模块 | 构建与安装 | 替换 `out/Linux/Release` 为 |
+| --- | --- | --- |
+| 仅背包 | `cmake -DGAMETOOLS_BUILD_MATH=OFF -P build.cmake` | `out/Linux/inventory-only/Release` |
+| 仅数学 | `cmake -DGAMETOOLS_BUILD_INVENTORY=OFF -P build.cmake` | `out/Linux/math-only/Release` |
