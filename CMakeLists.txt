@@ -50,6 +50,12 @@ endfunction()
 
 gametools_module(Inventory modules/inventory/src/transfer.cpp modules/inventory/src/batch.cpp)
 gametools_module(Math modules/math/src/space.cpp)
+gametools_module(Destruction modules/destruction/src/support.cpp)
+gametools_module(Building modules/building/src/placement.cpp)
+gametools_module(Voxel
+    modules/voxel/src/chunk.cpp
+    modules/voxel/src/edit.cpp
+    modules/voxel/src/components.cpp)
 
 # 只约束实际执行数学运算的编译单元，不改变调用方和其他模块的优化选项。
 function(gametools_precise_math target)
@@ -61,6 +67,9 @@ function(gametools_precise_math target)
 endfunction()
 if(TARGET GameToolsMathObjects)
     gametools_precise_math(GameToolsMathObjects)
+endif()
+if(TARGET GameToolsBuildingObjects)
+    gametools_precise_math(GameToolsBuildingObjects)
 endif()
 
 set(package_dir lib/cmake/GameTools)
