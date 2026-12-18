@@ -6,6 +6,7 @@ function(gametools_test name source library)
 endfunction()
 
 if(TARGET GameTools::Inventory)
+    gametools_test(inventory.batch ../modules/inventory/tests/batch_test.cpp Inventory)
     gametools_test(inventory.transfer ../modules/inventory/tests/transfer_test.cpp Inventory)
     gametools_test(aggregate.transfer ../examples/transfer.cpp GameTools)
 endif()

@@ -48,7 +48,7 @@ function(gametools_module name)
     install(DIRECTORY "${headers}/" DESTINATION include)
 endfunction()
 
-gametools_module(Inventory modules/inventory/src/transfer.cpp)
+gametools_module(Inventory modules/inventory/src/transfer.cpp modules/inventory/src/batch.cpp)
 gametools_module(Math modules/math/src/space.cpp)
 
 # 只约束实际执行数学运算的编译单元，不改变调用方和其他模块的优化选项。
