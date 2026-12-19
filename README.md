@@ -2,7 +2,11 @@
 
 面向多款游戏的纯 C++20 静态库。模块接收普通数据，计算规则或算法结果。游戏项目管理引擎对象、网络权限、状态提交与存档。
 
-**当前可用**　[建造](modules/building/README.md)选择吸附位置、检查占位并列出可用接头。[结构破坏](modules/destruction/README.md)根据固定点和完好的连接，找出失去支撑的构件并按连通性分组。[体素](modules/voxel/README.md)换算分块坐标与块内索引，支持批量填充、清除与换料，计算网格刷新范围，按六面邻接标记跨块连通片。[背包](modules/inventory/README.md)支持堆栈转移和多物品批量增减。[空间数学](modules/math/README.md)提供双精度向量、对数螺线、四元数、归一化和旋转。其余模块仍处于设计阶段。
+**当前可用**　[建造](modules/building/README.md)选择吸附位置、检查占位并列出可用接头。[结构破坏](modules/destruction/README.md)根据固定点和完好的连接，找出失去支撑的构件并按连通性分组。[体素](modules/voxel/README.md)换算分块坐标与块内索引，支持批量填充、清除与换料，计算网格刷新范围，按六面邻接标记跨块连通片。[背包](modules/inventory/README.md)支持堆栈转移和多物品批量增减。[空间数学](modules/math/README.md)提供双精度向量、对数螺线、四元数、归一化和旋转。
+
+[合成](modules/crafting/README.md)、[装备](modules/equipment/README.md)、[属性](modules/attributes/README.md)和[战斗](modules/combat/README.md)可以组合制作、换装和命中预览。[资源](modules/resource/README.md)、[技能](modules/skill/README.md)、[任务](modules/quest/README.md)、[经济](modules/economy/README.md)和[掉落](modules/loot/README.md)提供采集、学习、交付、报价及整数票号抽样。星球分区仍在规划中。
+
+[动作](modules/action/README.md)支持多组互斥、标签准入、取消窗口、优先级打断、时间线、限时输入缓存和快照回退。游戏负责应用动画、位移和业务效果。
 
 ## 构建与测试
 
@@ -11,13 +15,23 @@
 | 构建内容 | 仓库根目录命令 | Linux 安装目录 |
 | --- | --- | --- |
 | 全部模块 | `cmake -P build.cmake` | `out/Linux/Release` |
-| 建造与结构破坏 | `cmake -DGAMETOOLS_BUILD_INVENTORY=OFF -DGAMETOOLS_BUILD_MATH=OFF -DGAMETOOLS_BUILD_VOXEL=OFF -P build.cmake` | `out/Linux/destruction-building-only/Release` |
-| 结构破坏与体素 | `cmake -DGAMETOOLS_BUILD_INVENTORY=OFF -DGAMETOOLS_BUILD_MATH=OFF -DGAMETOOLS_BUILD_BUILDING=OFF -P build.cmake` | `out/Linux/destruction-voxel-only/Release` |
-| 仅背包 | `cmake -DGAMETOOLS_BUILD_MATH=OFF -DGAMETOOLS_BUILD_DESTRUCTION=OFF -DGAMETOOLS_BUILD_BUILDING=OFF -DGAMETOOLS_BUILD_VOXEL=OFF -P build.cmake` | `out/Linux/inventory-only/Release` |
-| 仅空间数学 | `cmake -DGAMETOOLS_BUILD_INVENTORY=OFF -DGAMETOOLS_BUILD_DESTRUCTION=OFF -DGAMETOOLS_BUILD_BUILDING=OFF -DGAMETOOLS_BUILD_VOXEL=OFF -P build.cmake` | `out/Linux/math-only/Release` |
-| 仅结构破坏 | `cmake -DGAMETOOLS_BUILD_INVENTORY=OFF -DGAMETOOLS_BUILD_MATH=OFF -DGAMETOOLS_BUILD_BUILDING=OFF -DGAMETOOLS_BUILD_VOXEL=OFF -P build.cmake` | `out/Linux/destruction-only/Release` |
-| 仅建造 | `cmake -DGAMETOOLS_BUILD_INVENTORY=OFF -DGAMETOOLS_BUILD_MATH=OFF -DGAMETOOLS_BUILD_DESTRUCTION=OFF -DGAMETOOLS_BUILD_VOXEL=OFF -P build.cmake` | `out/Linux/building-only/Release` |
-| 仅体素 | `cmake -DGAMETOOLS_BUILD_INVENTORY=OFF -DGAMETOOLS_BUILD_MATH=OFF -DGAMETOOLS_BUILD_DESTRUCTION=OFF -DGAMETOOLS_BUILD_BUILDING=OFF -P build.cmake` | `out/Linux/voxel-only/Release` |
+| 建造与结构破坏 | `cmake "-DONLY=Destruction,Building" -P build.cmake` | `out/Linux/destruction-building-only/Release` |
+| 结构破坏与体素 | `cmake "-DONLY=Destruction,Voxel" -P build.cmake` | `out/Linux/destruction-voxel-only/Release` |
+| 仅背包 | `cmake "-DONLY=Inventory" -P build.cmake` | `out/Linux/inventory-only/Release` |
+| 仅空间数学 | `cmake "-DONLY=Math" -P build.cmake` | `out/Linux/math-only/Release` |
+| 仅结构破坏 | `cmake "-DONLY=Destruction" -P build.cmake` | `out/Linux/destruction-only/Release` |
+| 仅建造 | `cmake "-DONLY=Building" -P build.cmake` | `out/Linux/building-only/Release` |
+| 仅体素 | `cmake "-DONLY=Voxel" -P build.cmake` | `out/Linux/voxel-only/Release` |
+| 仅合成与生产 | `cmake -DONLY=Crafting -P build.cmake` | `out/Linux/crafting-only/Release` |
+| 仅属性 | `cmake -DONLY=Attributes -P build.cmake` | `out/Linux/attributes-only/Release` |
+| 仅装备 | `cmake -DONLY=Equipment -P build.cmake` | `out/Linux/equipment-only/Release` |
+| 仅战斗 | `cmake -DONLY=Combat -P build.cmake` | `out/Linux/combat-only/Release` |
+| 仅资源 | `cmake -DONLY=Resource -P build.cmake` | `out/Linux/resource-only/Release` |
+| 仅技能 | `cmake -DONLY=Skill -P build.cmake` | `out/Linux/skill-only/Release` |
+| 仅任务 | `cmake -DONLY=Quest -P build.cmake` | `out/Linux/quest-only/Release` |
+| 仅经济与交易 | `cmake -DONLY=Economy -P build.cmake` | `out/Linux/economy-only/Release` |
+| 仅掉落 | `cmake -DONLY=Loot -P build.cmake` | `out/Linux/loot-only/Release` |
+| 仅动作 | `cmake -DONLY=Action -P build.cmake` | `out/Linux/action-only/Release` |
 
 Windows x64 的安装路径将 `Linux` 换成 `Win64`。可在 `-P` 前加 `-DCONFIG=Debug` 切换配置。Linux 下可用 `CXX=clang++ cmake -P build.cmake` 选择编译器，也可用 `-DCMAKE_TOOLCHAIN_FILE=绝对路径` 指定工具链。脚本按配置、模块组合和显式工具链参数隔离构建缓存。同一平台、配置和模块组合共用安装目录，需要并存多套二进制时请用独立的 CMake 构建目录和安装前缀。
 
@@ -27,7 +41,7 @@ Windows x64 的安装路径将 `Linux` 换成 `Win64`。可在 `-P` 前加 `-DCO
 
 ## 按需接入
 
-各模块开关默认开启，至少保留一项。关闭的模块不参与编译、测试和安装。静态库 `GameTools` 包含全部已启用模块的目标文件，可直接供非 CMake 工程链接。模块库和聚合库复用同一份编译结果。
+`build.cmake` 的 `ONLY` 接受逗号分隔的组件名，按清单顺序生成目录。也可以逐项传 `-DGAMETOOLS_BUILD_<大写组件名>=OFF`，两种选择方式请分开使用。各模块开关默认开启，至少保留一项。关闭的模块不参与编译、测试和安装。静态库 `GameTools` 包含全部已启用模块的目标文件，可直接供非 CMake 工程链接。模块库和聚合库复用同一份编译结果。
 
 安装时将实际写入的头文件和静态库路径及其 SHA-256 记录在 `lib/cmake/GameTools/installed.sha256`。同目录重装时，只清理记录中已不再使用且内容未变的文件。首次从无清单的旧版升级时，保留无法确认归属的旧文件。
 
@@ -38,7 +52,19 @@ Windows x64 的安装路径将 `Linux` 换成 `Win64`。可在 `-P` 前加 `-DCO
 | `GameTools::Destruction` | `GameToolsDestruction` | 仅结构破坏 |
 | `GameTools::Building` | `GameToolsBuilding` | 仅建造 |
 | `GameTools::Voxel` | `GameToolsVoxel` | 仅体素 |
+| `GameTools::Crafting` | `GameToolsCrafting` | 合成与生产 |
+| `GameTools::Attributes` | `GameToolsAttributes` | 属性 |
+| `GameTools::Equipment` | `GameToolsEquipment` | 装备 |
+| `GameTools::Combat` | `GameToolsCombat` | 战斗 |
+| `GameTools::Resource` | `GameToolsResource` | 资源 |
+| `GameTools::Skill` | `GameToolsSkill` | 技能 |
+| `GameTools::Quest` | `GameToolsQuest` | 任务 |
+| `GameTools::Economy` | `GameToolsEconomy` | 经济与交易 |
+| `GameTools::Loot` | `GameToolsLoot` | 掉落 |
+| `GameTools::Action` | `GameToolsAction` | 动作 |
 | `GameTools::GameTools` | `GameTools` | 全部已启用模块 |
+
+[SafeInt](third_party/safeint/README.md) 只在实现文件中使用，MIT 许可随安装包放在 `share/GameTools/licenses/SafeInt.txt`。
 
 安装后将 `CMAKE_PREFIX_PATH` 指向安装目录。下例要求安装包中必须包含数学模块。也可将第一行替换为 `add_subdirectory(../GameTools GameTools-build)` 直接从平级源码构建。两种方式均传递 C++20 要求。
 
@@ -47,7 +73,7 @@ find_package(GameTools CONFIG REQUIRED COMPONENTS Math)
 target_link_libraries(MyGame PRIVATE GameTools::Math)
 ```
 
-[示例工程](examples/README.md)展示各模块的独立调用和两种联合用法。[双支点桥面](examples/build_bridge.cpp)将放置计划转换为支撑图，验证断开、修复、脱落和原址重建。[跨块切墙](examples/cut_wall.cpp)将编辑后的连通片映射到支撑图，验证开洞、切断、残件移交和修补。
+[示例工程](examples/README.md)展示各模块的独立调用和联合用法。[双支点桥面](examples/build_bridge.cpp)将放置计划转换为支撑图，验证断开、修复、脱落和原址重建。[跨块切墙](examples/cut_wall.cpp)将编辑后的连通片映射到支撑图，验证开洞、切断、残件移交和修补。[首次出航](examples/first_journey.cpp)从零余额算到第一件自制装备，验证任务、库存与钱包的结算顺序。
 
 ## 和游戏项目一起使用
 
@@ -67,11 +93,16 @@ flowchart TD
 | --- | --- | --- |
 | [空间数学](modules/math/README.md) | 坐标、向量与四元数 | 对数螺线、归一化和向量旋转已实现 |
 | [背包](modules/inventory/README.md) | 单堆栈转移、容量与堆叠规则 | 堆栈转移和批量增减已实现 |
-| [装备](modules/equipment/README.md) | 装备槽匹配与替换规则 | 规划 |
-| [战斗](modules/combat/README.md) | 伤害与减免公式 | 规划 |
-| [合成与生产](modules/crafting/README.md) | 材料汇总与批次产出 | 规划 |
-| [经济与交易](modules/economy/README.md) | 交易报价与收支计算 | 规划 |
-| [任务](modules/quest/README.md) | 任务目标计数与状态转换 | 规划 |
+| [合成与生产](modules/crafting/README.md) | 汇总需求、产出和缺料 | 已实现 |
+| [属性](modules/attributes/README.md) | 合并固定值与基点修正，限幅 | 已实现 |
+| [装备](modules/equipment/README.md) | 检查冲突槽位并列出卸装实例 | 已实现 |
+| [战斗](modules/combat/README.md) | 单次命中、减免和倒地判定 | 已实现 |
+| [资源](modules/resource/README.md) | 有限采集与耗尽刷新 | 已实现 |
+| [技能](modules/skill/README.md) | 学习与释放条件、成本和等待时间 | 已实现 |
+| [任务](modules/quest/README.md) | 接单、累计、达标和交单 | 已实现 |
+| [经济与交易](modules/economy/README.md) | 整单报价、费用与余额检查 | 已实现 |
+| [掉落](modules/loot/README.md) | 权重总和与整数票号选择 | 已实现 |
+| [动作](modules/action/README.md) | 组间互斥、优先级打断、时间线、输入缓存和快照回退 | 已实现 |
 | [建造](modules/building/README.md) | 吸附、占地与支撑判定 | 已实现候选选择、多槽检查与接头收集 |
 | [结构破坏](modules/destruction/README.md) | 固定点可达性与脱落分组 | 已实现断边后的连通性判定 |
 | [体素](modules/voxel/README.md) | 分块索引、局部编辑与连通性 | 已实现批量编辑、差量、边界刷新与六面连通片标记 |

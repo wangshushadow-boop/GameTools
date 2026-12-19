@@ -5,6 +5,68 @@ function(gametools_test name source library)
     add_test(NAME ${name} COMMAND ${name})
 endfunction()
 
+if(TARGET GameTools::Action)
+    gametools_test(action.core ../modules/action/tests/action_test.cpp Action)
+    gametools_test(aggregate.action ../examples/action.cpp GameTools)
+endif()
+
+if(TARGET GameTools::Crafting)
+    gametools_test(crafting.recipe ../modules/crafting/tests/recipe_test.cpp Crafting)
+    gametools_test(aggregate.crafting_recipe ../examples/crafting_recipe.cpp GameTools)
+endif()
+
+if(TARGET GameTools::Attributes)
+    gametools_test(attributes.value ../modules/attributes/tests/value_test.cpp Attributes)
+    gametools_test(aggregate.attributes_value ../examples/attributes_value.cpp GameTools)
+endif()
+
+if(TARGET GameTools::Equipment)
+    gametools_test(equipment.loadout ../modules/equipment/tests/loadout_test.cpp Equipment)
+    gametools_test(aggregate.equipment_loadout ../examples/equipment_loadout.cpp GameTools)
+endif()
+
+if(TARGET GameTools::Combat)
+    gametools_test(combat.damage ../modules/combat/tests/damage_test.cpp Combat)
+    gametools_test(aggregate.combat_damage ../examples/combat_damage.cpp GameTools)
+endif()
+
+if(TARGET GameTools::Inventory AND TARGET GameTools::Crafting AND TARGET GameTools::Equipment)
+    gametools_test(aggregate.workshop ../examples/workshop.cpp GameTools)
+endif()
+
+if(TARGET GameTools::Attributes AND TARGET GameTools::Combat)
+    gametools_test(aggregate.equipped_hit ../examples/equipped_hit.cpp GameTools)
+endif()
+
+if(TARGET GameTools::Resource)
+    gametools_test(resource.harvest ../modules/resource/tests/harvest_test.cpp Resource)
+    gametools_test(aggregate.resource_harvest ../examples/resource_harvest.cpp GameTools)
+endif()
+
+if(TARGET GameTools::Skill)
+    gametools_test(skill.eligibility ../modules/skill/tests/eligibility_test.cpp Skill)
+    gametools_test(aggregate.skill_eligibility ../examples/skill_eligibility.cpp GameTools)
+endif()
+
+if(TARGET GameTools::Quest)
+    gametools_test(quest.progress ../modules/quest/tests/progress_test.cpp Quest)
+    gametools_test(aggregate.quest_progress ../examples/quest_progress.cpp GameTools)
+endif()
+
+if(TARGET GameTools::Economy)
+    gametools_test(economy.trade ../modules/economy/tests/trade_test.cpp Economy)
+    gametools_test(aggregate.economy_trade ../examples/economy_trade.cpp GameTools)
+endif()
+
+if(TARGET GameTools::Loot)
+    gametools_test(loot.draw ../modules/loot/tests/draw_test.cpp Loot)
+    gametools_test(aggregate.loot_draw ../examples/loot_draw.cpp GameTools)
+endif()
+
+if(TARGET GameTools::Inventory AND TARGET GameTools::Crafting AND TARGET GameTools::Skill AND TARGET GameTools::Resource AND TARGET GameTools::Quest AND TARGET GameTools::Loot AND TARGET GameTools::Economy)
+    gametools_test(aggregate.first_journey ../examples/first_journey.cpp GameTools)
+endif()
+
 if(TARGET GameTools::Inventory)
     gametools_test(inventory.batch ../modules/inventory/tests/batch_test.cpp Inventory)
     gametools_test(inventory.transfer ../modules/inventory/tests/transfer_test.cpp Inventory)

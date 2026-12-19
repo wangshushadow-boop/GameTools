@@ -11,6 +11,19 @@
 | [体素分块](chunk.cpp) | `GameTools::Voxel` | 块长 16，修改单元 `(-1,5,5)` 只改变块 `(-1,0,0)` 的内容，网格还需刷新块 `(0,0,0)` |
 | [体素批量编辑](edit.cpp) | `GameTools::Voxel` | 跨块清除一格、填充一格。预览与提交的两条差量一致，重复提交不再刷新 |
 | [体素连通片](components.cpp) | `GameTools::Voxel` | 跨块的 5 格墙由顶部一格连接，清除该格后分成两片，每片 2 格 |
+| [合成与生产](crafting_recipe.cpp) | `GameTools::Crafting` | 汇总需求、产出和缺料 |
+| [属性](attributes_value.cpp) | `GameTools::Attributes` | 合并固定值与基点修正，限幅 |
+| [装备](equipment_loadout.cpp) | `GameTools::Equipment` | 检查冲突槽位并列出卸装实例 |
+| [战斗](combat_damage.cpp) | `GameTools::Combat` | 单次命中、减免和倒地判定 |
+| [资源](resource_harvest.cpp) | `GameTools::Resource` | 有限采集与耗尽刷新 |
+| [技能](skill_eligibility.cpp) | `GameTools::Skill` | 学习与释放条件、成本和等待时间 |
+| [任务](quest_progress.cpp) | `GameTools::Quest` | 接单、累计、达标和交单 |
+| [经济与交易](economy_trade.cpp) | `GameTools::Economy` | 整单报价、费用与余额检查 |
+| [掉落](loot_draw.cpp) | `GameTools::Loot` | 权重总和与整数票号选择 |
+| [动作](action.cpp) | `GameTools::Action` | 缓存换装，在取消窗口内闪避打断攻击，完成后开始换装并验证快照回退 |
+| [锯木与换装](workshop.cpp) | Crafting、Inventory、Equipment | 满包暂留木板，腾位后只领一次，换装交还旧件 |
+| [装备与命中](equipped_hit.cpp) | Attributes、Combat | 反复穿脱不叠加属性，按当前生命扣减 |
+| [首次出航](first_journey.cpp) | Inventory、Crafting、Skill、Resource、Quest、Loot、Economy | 采集、交单、交易、学习、模拟购星与生产的独立账目 |
 | [双支点桥面](build_bridge.cpp) | `GameTools::Building` 和 `GameTools::Destruction` | 首次失去两端支撑时移交 `[30,40]`，原址重建并拆柱后只移交 `[31,41]` |
 | [跨块切墙](cut_wall.cpp) | `GameTools::Voxel` 和 `GameTools::Destruction` | 单锚墙切断后左片保留，右片连挂件一起脱落。双锚墙两片都保留 |
 

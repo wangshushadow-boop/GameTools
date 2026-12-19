@@ -1,0 +1,63 @@
+#include <gametools/crafting/recipe.hpp>
+#include <SafeInt.hpp>
+#include <algorithm>
+
+namespace gametools::crafting {
+namespace {
+
+bool valid(std::span<const Ingredient> items, std::size_t size) noexcept {
+    if (items.empty()) return false;
+    for (const auto& item : items) {
+        if (item.index >= size || item.units <= 0) return false;
+    }
+    return true;
+}
+
+bool fits(std::span<const Ingredient> items, std::int32_t batches, std::size_t size) noexcept {
+    // 所有数量均为正。总量在范围内时，同侧每一项也一定在范围内。
+    const auto limit = INT32_MAX / batches;
+    std::int32_t total = 0;
+    for (const auto& item : items) {
+        if (item.units > limit) return false;
+        if (!SafeAdd(total, item.units, total) || total > limit) {
+            // 合计超限时逐类检查，避免把多种各自合法的物品误判为溢出。
+            for (std::size_t i = 0; i < size; ++i) {
+                std::int32_t units = 0;
+                for (const auto& row : items) {
+                    if (row.index == i && (!SafeAdd(units, row.units, units) || units > limit)) return false;
+                }
+            }
+            return true;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+RecipeResult plan_recipe(std::span<const Ingredient> inputs, std::span<const Ingredient> outputs,
+                         std::int32_t batches, std::span<const std::int32_t> available,
+                         std::span<RecipeLine> lines) noexcept {
+    const auto size = available.size();
+    if (lines.size() < size) return {RecipeStatus::BufferTooSmall, size};
+    if (batches <= 0 || !valid(inputs, size) || !valid(outputs, size) ||
+        std::any_of(available.begin(), available.end(), [](auto count) { return count < 0; })) {
+        return {RecipeStatus::InvalidInput, size};
+    }
+    if (!fits(inputs, batches, size) || !fits(outputs, batches, size)) return {RecipeStatus::Overflow, size};
+
+    std::fill_n(lines.begin(), size, RecipeLine{});
+    for (const auto& item : inputs) lines[item.index].consume += item.units;
+    for (const auto& item : outputs) lines[item.index].produce += item.units;
+    auto status = RecipeStatus::Success;
+    for (std::size_t i = 0; i < size; ++i) {
+        auto& line = lines[i];
+        line.consume *= batches;
+        line.produce *= batches;
+        line.missing = std::max(line.consume - available[i], 0);
+        if (line.missing) status = RecipeStatus::InsufficientMaterials;
+    }
+    return {status, size};
+}
+
+} // namespace gametools::crafting

@@ -6,7 +6,7 @@ string(RANDOM LENGTH 10 id)
 set(work "${repo}/build/regression-${id}")
 unset(ENV{DESTDIR})
 file(COPY "${repo}/CMakeLists.txt" "${repo}/build.cmake" "${repo}/cmake"
-          "${repo}/modules" "${repo}/tests" "${repo}/examples" DESTINATION "${work}")
+          "${repo}/modules" "${repo}/tests" "${repo}/examples" "${repo}/third_party" DESTINATION "${work}")
 
 function(run)
     execute_process(COMMAND "${CMAKE_COMMAND}" ${ARGV}
@@ -51,12 +51,17 @@ file(WRITE "${headers}/new.hpp" "keep")
 file(WRITE "${headers}/edited.hpp" "keep")
 file(WRITE "${prefix}/lib/keep.txt" "keep")
 unset(ENV{CXXFLAGS})
-foreach(disabled IN ITEMS Math Inventory Destruction Building Voxel)
+include("${repo}/cmake/Modules.cmake")
+# 先停用数学模块，否则重装会覆盖上面模拟的用户改动。
+list(REMOVE_ITEM gametools_modules Math)
+list(PREPEND gametools_modules Math)
+foreach(disabled IN LISTS gametools_modules)
     string(TOUPPER "${disabled}" key)
     set(build "${work}/${disabled}-off")
     run(-S . -B "${build}" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_DEBUG_POSTFIX=_d -DBUILD_TESTING=OFF
         "-DGAMETOOLS_BUILD_${key}=OFF")
-    run(--build "${build}" --config Debug --parallel)
+    # 限制同时写出的调试符号文件数，避免大量小目标争用 MSVC PDB 服务。
+    run(--build "${build}" --config Debug --parallel 4)
     # 让新旧归档使用相同时间戳，复现安装程序误判为无需更新的情况。
     file(GLOB_RECURSE archives "${build}/*GameTools_d.a" "${build}/*GameTools_d.lib")
     list(GET archives 0 archive)
@@ -80,7 +85,7 @@ foreach(disabled IN ITEMS Math Inventory Destruction Building Voxel)
     run(-E compare_files "${archive}" "${prefix}/lib/${name}")
     run(-S examples -B "${build}/consumer" -DCMAKE_BUILD_TYPE=Debug
         "-DGameTools_DIR=${prefix}/lib/cmake/GameTools")
-    run(--build "${build}/consumer" --config Debug)
+    run(--build "${build}/consumer" --config Debug --parallel 4)
     execute_process(COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${build}/consumer"
         -C Debug --output-on-failure --no-tests=error COMMAND_ERROR_IS_FATAL ANY)
 endforeach()

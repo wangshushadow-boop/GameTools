@@ -1,5 +1,5 @@
 # 配置入口与一键构建共用同一份模块清单。
-set(gametools_modules Inventory Math Destruction Building Voxel)
+set(gametools_modules Inventory Math Destruction Building Voxel Crafting Attributes Equipment Combat Resource Skill Quest Economy Loot Action)
 set(gametools_enabled "")
 foreach(module IN LISTS gametools_modules)
     string(TOUPPER "${module}" key)

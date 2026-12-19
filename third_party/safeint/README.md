@@ -1,0 +1,8 @@
+# SafeInt 3.0.28a
+
+来自 [SafeInt](https://github.com/dcleblanc/SafeInt/tree/eeb5103d86f22422f61d96d7fccde2944f54b430)，MIT 许可。仅实现文件包含原版头，调用返回布尔值的受检整数运算。构建无需下载。
+
+| 原始文件 | SHA-256 |
+| --- | --- |
+| SafeInt.hpp | 932A5D6C247DE3B68865F84B31D7B80DEB8AE83D08162D4AA0595ED8918FD250 |
+| LICENSE | A46919CC8F01EB73F6E4B84AF0D41B46B2A33B87C74E864279EF585079F82DA4 |

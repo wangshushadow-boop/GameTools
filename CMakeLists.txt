@@ -56,6 +56,25 @@ gametools_module(Voxel
     modules/voxel/src/chunk.cpp
     modules/voxel/src/edit.cpp
     modules/voxel/src/components.cpp)
+gametools_module(Resource modules/resource/src/harvest.cpp)
+gametools_module(Skill modules/skill/src/eligibility.cpp)
+gametools_module(Quest modules/quest/src/progress.cpp)
+gametools_module(Economy modules/economy/src/trade.cpp)
+gametools_module(Loot modules/loot/src/draw.cpp)
+gametools_module(Crafting modules/crafting/src/recipe.cpp)
+gametools_module(Attributes modules/attributes/src/value.cpp)
+gametools_module(Equipment modules/equipment/src/loadout.cpp)
+gametools_module(Combat modules/combat/src/damage.cpp)
+gametools_module(Action modules/action/src/action.cpp)
+
+# 只让实现文件使用受检运算，不让使用者依赖第三方头文件。
+foreach(name Crafting Attributes Economy Loot)
+    if(TARGET GameTools${name}Objects)
+        target_include_directories(GameTools${name}Objects SYSTEM PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/third_party/safeint")
+    endif()
+endforeach()
+install(FILES third_party/safeint/LICENSE DESTINATION share/GameTools/licenses RENAME SafeInt.txt)
 
 # 只约束实际执行数学运算的编译单元，不改变调用方和其他模块的优化选项。
 function(gametools_precise_math target)
