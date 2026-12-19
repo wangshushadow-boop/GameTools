@@ -4,7 +4,7 @@
 
 **首版要跑通的一段体验**　甲沿球面跑动，空手连续三击，蓄力中翻滚取消。换镐挖地，拾起积木，搬到目标处放下。到营地采木、采矿，在锯木厂开工后离开打野怪，机器继续加工，回来领取一次。乙能看到甲在做什么。甲在 F10 窗口缩短收手、调整握持或切换 A/B，乙的表现参数和服务端结算保持原值。
 
-**交付范围**　A0–A5 覆盖已有联机玩法、实装素材与缺资源路径，包含移动中出招、工具握持、搬运衔接、工单机器反馈和调试验收。A6 单列步射与骑射。当前坐骑是机械独轮车，尚无完整弓箭玩法，首版保持骑乘限制。优先复用现有动画蓝图与骨骼处理入口。
+**交付范围**　A0–A5 覆盖已有联机玩法、实装素材与缺资源路径，包含移动中出招、工具握持、搬运衔接、工单机器反馈和调试验收。A6 在机械独轮车上开放经座位许可的长弓，其他骑乘限制保持不变。步射和骑射复用现有动画蓝图与骨骼处理入口。
 
 ## 1. 可直接交给 Codex 的指令
 
@@ -165,7 +165,7 @@
 | 规则快照 | 由测试脚本在首端按住期间保持游戏焦点并提交 `gh.Debug.Set Melee.ComboOpenMs=260 Melee.ComboCloseMs=540`。另开一单后执行 `gh.Debug.Set Crafting.OrderDurationMs=5000` | 旧按压、缓存和工单保持原窗口。下次按压或开工使用新值，乙无权写共享参数。实验后各组复位 |
 | 错误与回放 | 提交 `gh.Debug.Set Animation.LegFadeStart=100 Animation.LegFadeEnd=80`。另用 `--debug-record` 录制一次有效调整，再在新会话用 `--debug-replay <记录路径>` | 错误组不改值和版本。相同构建、种子和基线下只重放已确认调参，首处分歧停止。角色操作另由测试脚本复现 |
 
-## 6. 后续扩展 A6 · 步射和骑射
+## 6. A6 · 步射和骑射
 
 **首版预留的能力**是基础移动或座位、独立上身、双手目标和本地重力方向。A5 用合成输入验证“座位固定 + 上身瞄准”的骨骼隔离，同时确认正式骑乘仍拒绝攻击。不要为未来功能提前注册没有消费者的参数或暴露不可用的装备。
 
@@ -253,7 +253,7 @@ GalaxyHaven 动作系统提交为 `a02a97b`。建造功能由其他提交独立�
 | A4b | 17 项本机参数已入表。F10 可看[动作窗口、片段、当前值与手部诊断](../GalaxyHaven/Source/GalaxyHavenClient/Private/Debug/Inspect/GHDebugMetrics.cpp)。`DebugAnimation` 第二轮开工时两端手势分别为 1.300 s、1.000 s，运转速度分别为 205.71°/s、360°/s。已开工订单不受后改参数影响 |
 | A4c | [生产和调参场景](../GalaxyHaven/Source/GalaxyHavenClient/Private/Tests/GHPoseNetworkTest.cpp)、[缺片注入](../GalaxyHaven/Source/GalaxyHavenClient/Private/Tests/GHPoseFallbackTest.cpp)与[连段观测](../GalaxyHaven/Source/GalaxyHavenClient/Private/Tests/JourneyNetworkTest.cpp)已注册。`DebugAnimationJoin` 等开工后才启动第二进程，两端运转起点均为 16.324411 s（延迟复测），观察者没有收到个人工单 |
 | A5 | 见下方验证清单和性能记录 |
-| A6 | 未实施。未开启弓箭装备、步射和骑射，当前座位仍拒绝攻击 |
+| A6 | GalaxyHaven 在 `d54dfad` 已有武器与显式背包映射上接入步射、箭袋、专服弹道和独轮车骑射。见第 9.3 节 |
 
 **复现中发现并修正的问题**
 
@@ -306,3 +306,36 @@ Windows 11、Core Ultra 9 285K、RTX 3090。使用 Quinn Simple、ABP_Unarmed。
 | 绘制 | 3598 | 0.50 / 0.70 | 12.00 / 21.90 | 7.00 / 11.70 | 2.713 / 3.551 |
 
 原始记录见 `animation-final-probe.txt` 及 `P01-DebugInspect-ixd3k45d/Client1.log` 和 `Client2.log`。两端游戏线程计数器都先以一次真实分配校准。预热后选择、战斗和施工各层累计 `Malloc` 和 `Realloc` 均为 0。计数不包括调用方准备网格副本、测试记录数组、初始化和引擎其他线程。普通启动无调试 RPC。监控测试两端合计只有 `ServerHello` 2 次和 `ClientSnapshot` 2 次，运行器统计合计分别约 78.6 和 8264.2 字节。表现层沿用动作帧、一次性短事件和设施起点复制，没有增加逐帧动画 RPC。
+
+### 9.3 A6 步射与骑射
+
+**接入范围**　游戏实现、自动化和操作说明在 [GalaxyHaven](../GalaxyHaven/README.md)。GameTools 继续提供伤害结算。长弓复用已有背包和左右手挂点。下列命令在 GalaxyHaven 根目录执行，测试日志位于 `Saved/Logs/P01-场景名-随机串/`。
+
+~~~powershell
+python Scripts/prepare_weapons.py --check
+python Tests/verify_journey.py Archery ArcheryInterrupt WeaponArt --max-fps 60
+python Tests/verify_journey.py Archery ArcheryInterrupt WeaponArt --max-fps 60 --lag-ms 50 --variance-ms 10
+python Tests/verify_journey.py DebugAnimation DebugServer DebugCatalog Mount ToolPose PackActions Server
+~~~
+
+- **输入与姿态**　按 U 持弓，右键过肩瞄准，左键按住拉弓、松开发射。X 收起。现有地表工具沿用 [GHHandSlots](../GalaxyHaven/Source/GalaxyHavenGameplay/Public/Inventory/GHHandSlots.h)。本机已核对 28 个武器与依赖文件。素材包中的待机、拉弓、搭箭、保持、松弦和收弓序列引用 MRPGT 的 `SK_Mannequin`。[GHToolPose](../GalaxyHaven/Source/GalaxyHavenClient/Private/Planet/GHToolPose.cpp) 在 Quinn 现有步态、蹲姿或座姿上解算上身、双手和弓弦。收起沿用原有换装，未导入第三方动画序列。
+- **联网与结算**　[拉弓请求](../GalaxyHaven/Source/GalaxyHavenGameplay/Private/Combat/GHBow.cpp)携带按压、生命和座位编号。按下与结束可靠发送，中途量化方向按最高 15 Hz 发送，松弦自带最终方向。专服复核状态、射向与箭袋并按本次按下时保存的规则结算。每发只扣一箭。[飞箭](../GalaxyHaven/Source/GalaxyHavenGameplay/Private/Combat/GHArrow.cpp)走匀速直线，专服分段检测遮挡与兽体，客户端按发射快照显示，在权威终点停箭。训练兽只接受已连接对应营地的射手。默认携带 30 箭，步行持弓时 R 用 1 木材补最多 10 箭。
+- **座位与调参**　按 J 连接营地，关闭面板后在营地旁按 H 上下车。[座位组件](../GalaxyHaven/Source/GalaxyHavenGameplay/Private/Mount/GHMountComponent.cpp)默认拒绝脱把，[独轮车配置](../GalaxyHaven/Config/DefaultGame.ini)明确允许长弓。车头和当地重力共同确定射界。F10 搜索 [`Bow.`](../GalaxyHaven/Source/GalaxyHavenGameplay/Public/Debug/GHArcheryParams.inl)，其中 14 项由服务端控制，5 项只调整本机瞄准阻尼、握点、拉距与松弦回落。
+
+**联机记录**　Win64 Development，UE 5.9 编辑器专服和两个独立 D3D11 图形客户端，客户端限帧 60，家园地形 CRC 为 `2d8891fe`。日志路径相对 GalaxyHaven 的 `Saved/Logs/`。Editor、Server、Client 构建均通过，见 `a6-final-Editor.txt`、`a6-final-Server.txt`、`a6-final-Client.txt`。独立专服与客户端目标只验证了编译。工具构建与安装通过，GameTools 67 项、GalaxyHaven 独立测试 4 项、编辑器动画自动化 3 项均通过，见 `a6-tools.txt` 与 `a6-animation-unit.log`。
+
+| 用例 | 已验证结果 | 日志 |
+| --- | --- | --- |
+| [Archery](../GalaxyHaven/Source/GalaxyHavenClient/Private/Tests/ArcheryNetworkTest.cpp) | 普通网络与各端 50 ± 10 ms 发包延迟。走动换装取消，蹲射和骑射各命中一次，训练兽生命 120 → 80 → 40。重复松手后仍只消耗 2 箭。下车补箭 28 → 30，木材 5 → 4。观察者的箭和木材不变。两种满蓄姿态下，搭箭点与副手握点误差在日志精度内均为 0.000 cm，根、骨盆和双腿未变 | `P01-Archery-rm8uklt8`、`P01-Archery-r921bgxg` |
+| [ArcheryInterrupt](../GalaxyHaven/Source/GalaxyHavenServer/Private/Tests/GHArcheryTest.cpp) | 两端骑射中共同经历强制下车、重上车和受击死亡，迟到释放零发射、零扣箭。专服临时角色另测未配置座位、座位结束、后向及垂直越界、空箭袋、射速、挡墙与最大射程 | `P01-ArcheryInterrupt-envwhx1z`、`P01-ArcheryInterrupt-02s7hmpd` |
+| WeaponArt | 实际 U 键与鼠标拉弓、退出环视取消、恢复瞄准、箭模型飞行、换剑和三连击。延迟下射手 29 箭，另一端 30 箭 | `P01-WeaponArt-ereqd165`、`P01-WeaponArt-12d6vs2x` |
+| DebugAnimation、DebugServer、DebugCatalog | 伤害和箭速整批同步，两端握弓前移分别为 3.5 和 −2.5 cm。只读拒写、非法值与混合应用时机拒绝、骑射角度复位通过。调试桥逐项验证 230 / 230 | `P01-DebugAnimation-l6ojxz55`、`P01-DebugServer-gunnv996`、`animation-a6-catalog-multi.txt` |
+| 既有功能 | Server 的 6 项专服测试、Mount、ToolPose、PackActions 与 WildCombat 双端通过。目录检查初次因平台探测锁超时，沿用现有 `GH_TEST_MULTIPROCESS=1` 后单独复测通过 | `animation-a6-regression.txt`、`animation-a6-weapons.txt`、`DebugBridge-307h4ht0` |
+
+最终汇总为 `animation-a6-final.txt` 和 `animation-a6-final-lag.txt`。三组用例在两种网络条件下均通过，包括松弦回落与冷却同时开始的断言。前一组开启 `GH_POSE_FRAMES=1`，后一组关闭截图并采样。
+
+**冷却边界**　专服最多提前一个方向采样周期接收按压，蓄力起点取服务端冷却结束与收包时刻中较晚者，发射仍检查完整间隔。在 `P01-Archery-nrf7c99m/Server.log` 中，第 6 次按压在 27.055 s 到达，蓄力从 27.056 s 开始，与前次发射 26.456 s 相隔 600 ms。自动化通过 `LogGHArchery Verbose` 记录请求与收发时刻。
+
+**渲染卡顿**　开启截图时，输入事件发生在耗时的截图操作之后，原先用帧首时间记录松手，导致下一次按压早到 366 ms，专服拒绝。见 `P01-Archery-ez7kuy35/Server.log`。改用本机单调时钟计算按压、松弦回落和冷却，专服仍按模拟时钟裁决。保留截图复测后，`animation-a6-clock.txt` 三组均通过。命中测试直接输入指向训练兽的世界方向，实拍中的相机准星不用于该断言。鼠标和相机射线由 WeaponArt 独立覆盖。
+
+设置 `GH_PROFILE_POSE=1`、关闭截图，汇总 `P01-Archery-r921bgxg` 双端日志中的 `GHPose cost_us`。驾驶端 1851 次，P50 / P95 为 9.9 / 57.6 μs。观察端 1901 次，P50 / P95 为 10.9 / 55.2 μs。该短场景采样包含两名角色和换装、翻滚等阶段，未测 A6 专属增量、持续多射手并发或网络带宽。
