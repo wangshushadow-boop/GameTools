@@ -26,6 +26,9 @@
 | [首次出航](first_journey.cpp) | Inventory、Crafting、Skill、Resource、Quest、Loot、Economy | 采集、交单、交易、学习、模拟购星与生产的独立账目 |
 | [双支点桥面](build_bridge.cpp) | `GameTools::Building` 和 `GameTools::Destruction` | 首次失去两端支撑时移交 `[30,40]`，原址重建并拆柱后只移交 `[31,41]` |
 | [跨块切墙](cut_wall.cpp) | `GameTools::Voxel` 和 `GameTools::Destruction` | 单锚墙切断后左片保留，右片连挂件一起脱落。双锚墙两片都保留 |
+| [连廊战损](siege_bridge.cpp) | Building、Destruction | 单侧断裂时另一侧仍能支撑，重建后旧命中无效 |
+| [改建与破口](siege_wall.cpp) | Building、Destruction、Voxel | 换墙保留挂件，击穿后按剩余支点分组，补洞不召回残件 |
+| [蓝图与分载](siege_tower.cpp) | Building、Destruction | 校验蓝图、分配 11 N 载荷，接头超载后平台连挂件掉落 |
 
 在[仓库根目录](../README.md)的 Bash 或 PowerShell 中运行以下命令。Windows 将 `Linux` 换成 `Win64`。库和示例使用同一套工具链。
 
@@ -39,6 +42,15 @@ ctest --test-dir build/example -C Release --output-on-failure --no-tests=error
 只需要一个模块时，按[首页构建表](../README.md#构建与测试)选择对应的单模块命令和安装目录，替换上面的第一条命令和第二条命令中的 `out/Linux/Release`。CTest 会自动选择对应的示例。
 
 例如，Windows 下仅验证建造模块时，使用 `out/Win64/building-only/Release`。不同安装包建议使用不同的示例构建目录，避免混用 CMake 缓存。
+
+
+## 建筑战损
+
+用 `cmake "-DONLY=Destruction,Building,Voxel" -P build.cmake` 构建三个模块。按上文配置示例时，Windows 使用 `out/Win64/destruction-building-voxel-only/Release`。在安装包示例的 CTest 命令末尾加 `-R "^siege_"` 可只跑这三项。
+
+1. [连廊](siege_bridge.cpp)从接头生成候选，再用放置计划建图。两次命中累计打断左接头，右端预算恰好够到最远一跨。另一侧失效时模拟一次残件创建失败，检查原图、回执和耐久，再成功移交和重建。
+2. [改建与破口](siege_wall.cpp)将同一次命中的重复碰撞格合并，每发分别扣减防护。第一发只写伤痕，第二发清除中列。缺块、旧版本、片段编号耗尽和残件准备失败均不提交。示例版本覆盖伤痕在内的整个试验快照。
+3. [蓝图](siege_tower.cpp)先复核整批占位和配对，再复核结构和材料。平台的两个接头分别承担 6 N、5 N。打断左侧后，右侧容量为 8 N 时超载，11 N 时保持。另一组测试按剩余耐久降低接头容量，验证未直接归零也可能引起坍塌。
 
 ## 双支点桥面联合验证
 

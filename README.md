@@ -2,7 +2,7 @@
 
 面向多款游戏的纯 C++20 静态库。模块接收普通数据，计算规则或算法结果。游戏项目管理引擎对象、网络权限、状态提交与存档。
 
-**当前可用**　[建造](modules/building/README.md)选择吸附位置、检查占位并列出可用接头。[结构破坏](modules/destruction/README.md)根据固定点和完好的连接，找出失去支撑的构件并按连通性分组。[体素](modules/voxel/README.md)换算分块坐标与块内索引，支持批量填充、清除与换料，计算网格刷新范围，按六面邻接标记跨块连通片。[背包](modules/inventory/README.md)支持堆栈转移和多物品批量增减。[空间数学](modules/math/README.md)提供双精度向量、对数螺线、四元数、归一化和旋转。
+**当前可用**　[建造](modules/building/README.md)支持接头吸附、占位检查、改建和蓝图批量放置。[结构破坏](modules/destruction/README.md)计算构件与接头耐久、有向支撑、简化分载和连锁脱落。[体素](modules/voxel/README.md)支持分块、批量编辑、范围命中、稀疏伤痕和跨块连通片。[背包](modules/inventory/README.md)支持堆栈转移和多物品批量增减。[空间数学](modules/math/README.md)提供双精度向量、对数螺线、四元数、归一化和旋转。
 
 [合成](modules/crafting/README.md)、[装备](modules/equipment/README.md)、[属性](modules/attributes/README.md)和[战斗](modules/combat/README.md)可以组合制作、换装和命中预览。[资源](modules/resource/README.md)、[技能](modules/skill/README.md)、[任务](modules/quest/README.md)、[经济](modules/economy/README.md)和[掉落](modules/loot/README.md)提供采集、学习、交付、报价及整数票号抽样。星球分区仍在规划中。
 
@@ -15,6 +15,7 @@
 | 构建内容 | 仓库根目录命令 | Linux 安装目录 |
 | --- | --- | --- |
 | 全部模块 | `cmake -P build.cmake` | `out/Linux/Release` |
+| 建造、结构破坏与体素 | `cmake "-DONLY=Destruction,Building,Voxel" -P build.cmake` | `out/Linux/destruction-building-voxel-only/Release` |
 | 建造与结构破坏 | `cmake "-DONLY=Destruction,Building" -P build.cmake` | `out/Linux/destruction-building-only/Release` |
 | 结构破坏与体素 | `cmake "-DONLY=Destruction,Voxel" -P build.cmake` | `out/Linux/destruction-voxel-only/Release` |
 | 仅背包 | `cmake "-DONLY=Inventory" -P build.cmake` | `out/Linux/inventory-only/Release` |
@@ -75,6 +76,8 @@ target_link_libraries(MyGame PRIVATE GameTools::Math)
 
 [示例工程](examples/README.md)展示各模块的独立调用和联合用法。[双支点桥面](examples/build_bridge.cpp)将放置计划转换为支撑图，验证断开、修复、脱落和原址重建。[跨块切墙](examples/cut_wall.cpp)将编辑后的连通片映射到支撑图，验证开洞、切断、残件移交和修补。[首次出航](examples/first_journey.cpp)从零余额算到第一件自制装备，验证任务、库存与钱包的结算顺序。
 
+[建筑战损示例](examples/README.md#建筑战损)展示双支点连廊、原位改墙与跨块破口、蓝图试放与接头超载。接口返回可复核的计划。库存、实例身份、残件生成与提交由调用方处理。
+
 ## 和游戏项目一起使用
 
 将 [GalaxyHaven](https://github.com/wangshushadow-boop/GalaxyHaven) 与 GameTools 放在同一父目录下，各自独立提交。游戏仓库记录依赖版本，负责构建和链接本库。Unreal 的 `Build.cs`、组件、GAS、物理和网络代码归游戏工程。未来 Godot 工程也可以从同一套源码为目标平台重新编译。
@@ -103,9 +106,9 @@ flowchart TD
 | [经济与交易](modules/economy/README.md) | 整单报价、费用与余额检查 | 已实现 |
 | [掉落](modules/loot/README.md) | 权重总和与整数票号选择 | 已实现 |
 | [动作](modules/action/README.md) | 组间互斥、优先级打断、时间线、输入缓存和快照回退 | 已实现 |
-| [建造](modules/building/README.md) | 吸附、占地与支撑判定 | 已实现候选选择、多槽检查与接头收集 |
-| [结构破坏](modules/destruction/README.md) | 固定点可达性与脱落分组 | 已实现断边后的连通性判定 |
-| [体素](modules/voxel/README.md) | 分块索引、局部编辑与连通性 | 已实现批量编辑、差量、边界刷新与六面连通片标记 |
+| [建造](modules/building/README.md) | 单件与批量施工计划 | 已实现姿态生成、接头容量、替换、拆除和蓝图配对 |
+| [结构破坏](modules/destruction/README.md) | 耐久、支撑和脱落分组 | 已实现无向连通索引、有向衰减、整数分载及超载迭代 |
+| [体素](modules/voxel/README.md) | 分块、局部编辑与连通性 | 已实现批量差量、六面连通、球柱选格与受损格映射 |
 | [星球](modules/planet/README.md) | 球面坐标与地表分区 | 规划 |
 
 ## 模块约定

@@ -50,12 +50,25 @@ endfunction()
 
 gametools_module(Inventory modules/inventory/src/transfer.cpp modules/inventory/src/batch.cpp)
 gametools_module(Math modules/math/src/space.cpp)
-gametools_module(Destruction modules/destruction/src/support.cpp)
-gametools_module(Building modules/building/src/placement.cpp)
+gametools_module(Destruction
+    modules/destruction/src/support.cpp
+    modules/destruction/src/topology.cpp
+    modules/destruction/src/damage.cpp
+    modules/destruction/src/stability.cpp
+    modules/destruction/src/load.cpp
+    modules/destruction/src/collapse.cpp)
+gametools_module(Building
+    modules/building/src/placement.cpp
+    modules/building/src/socket.cpp
+    modules/building/src/snap.cpp
+    modules/building/src/replacement.cpp
+    modules/building/src/batch.cpp)
 gametools_module(Voxel
     modules/voxel/src/chunk.cpp
     modules/voxel/src/edit.cpp
-    modules/voxel/src/components.cpp)
+    modules/voxel/src/components.cpp
+    modules/voxel/src/footprint.cpp
+    modules/voxel/src/cell_damage.cpp)
 gametools_module(Resource modules/resource/src/harvest.cpp)
 gametools_module(Skill modules/skill/src/eligibility.cpp)
 gametools_module(Quest modules/quest/src/progress.cpp)

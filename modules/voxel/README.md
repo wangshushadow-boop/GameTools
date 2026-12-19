@@ -7,6 +7,8 @@
 | V1 分块 | [`<gametools/voxel/chunk.hpp>`](include/gametools/voxel/chunk.hpp) | [测试](tests/chunk_test.cpp) · [示例](../../examples/chunk.cpp) |
 | V2 批量编辑 | [`<gametools/voxel/edit.hpp>`](include/gametools/voxel/edit.hpp) | [测试](tests/edit_test.cpp) · [示例](../../examples/edit.cpp) |
 | V3 六面连通片 | [`<gametools/voxel/components.hpp>`](include/gametools/voxel/components.hpp) | [测试](tests/components_test.cpp) · [示例](../../examples/components.cpp) |
+| V4 范围选格 | [`<gametools/voxel/footprint.hpp>`](include/gametools/voxel/footprint.hpp) | [测试](tests/footprint_test.cpp) · [独立对照](../../tests/verification/checks/v4.cpp) |
+| V5 稀疏伤痕 | [`<gametools/voxel/cell_damage.hpp>`](include/gametools/voxel/cell_damage.hpp) | [测试](tests/cell_damage_test.cpp) · [战损示例](../../examples/siege_wall.cpp) |
 
 ## 坐标与索引
 
@@ -99,6 +101,31 @@
 
 设区域体积为 N，片数为 C。算法按线性下标扫描，用显式栈做深度优先搜索，每个实心格只入栈一次。时间为 `O(N)`，返回结果为 `O(N + C)`，临时栈最坏为 `O(N)`，各片复用栈空间。
 
+## 范围选格
+
+`collect_cells(region, footprint, max_cells)` 在等边格网中按格心判断。中心为整数格坐标，半径与半高均为无符号 32 位格数。省略 `half_height` 选球，给出半高时沿局部 Y 轴选有限圆柱，半高 0 为单层圆盘。球面、圆柱侧面和端面都计入。半径 1 的完整球包含中心及六个面邻格，半径 0、半高 1 的柱包含竖向三格。物理尺寸换算、不等边墙格和遮挡判断留在调用方。
+
+区域轴长非法或体积超出 `size_t` 返回 `InvalidInput`，末格溢出返回 `CoordinateOverflow`。先裁剪包围盒，再逐轴扣除距离平方。无交集成功返回空数组。命中数超过上限返回 `LimitExceeded` 和空数组。成功时 `cells` 按 X、Y、Z 字典序排列，包含空气格。结果中的 `visited` 为实际遍历格数，超限时计至首个超限格。设该数为 B，已收集格数为 K，时间 O(B + 1)，空间 O(K)。上限只限制结果数，处理大请求时调用方还应控制扫描区域。
+
+## 稀疏伤痕
+
+`CellDamageView` 借用单个构件的完整区域、材料数组、材料耐久表和现存伤痕。传入与 V3 相同的完整性标记。材料表只需覆盖有伤痕或受击的实心格，最大耐久为正。伤痕保存坐标、材料和剩余耐久，剩余值在 0 和上限之间，不含端点。无伤痕视为满耐久。两步均只读，返回结果按坐标字典序排列。
+
+1. `collect_cell_targets(view, cells)` 合并重复坐标、跳过空格，返回实心目标的材料、当前和最大耐久。同一次命中的多碰撞盒去重后每格只扣一次。不同次命中在调用方分别计算防护和伤害。
+2. `plan_cell_changes(view, resolutions)` 复核每格一次的结算结果。耐久未变不输出，未归零也未修满则写入 `writes`，归零或修满则在 `removals` 列出现有伤痕。只有归零才输出清格用的 `edits`。清格交给 V2，再按 V3 重标片段。
+
+| 检查顺序 | 失败条件 |
+| --- | --- |
+| `InvalidInput` | 非法尺寸、体积溢出、数组过长、材料表或伤痕重复、零材料或零耐久定义、同格重复结算或结算前耐久为零 |
+| `IncompleteData` | 缺块或材料数组过短 |
+| `CoordinateOverflow`、`OutOfBounds` | 区域末格溢出，或伤痕、目标在区域外 |
+| `UnknownMaterial` | 受击实心格或伤痕缺少材料定义 |
+| `SnapshotMismatch` | 伤痕与原格不符、伤痕达到或超过上限、对空格结算、材料或结算前耐久失配、结果超过上限 |
+
+失败无部分输出。调用方负责同材质重建时的身份复核、换料及移交时清除旧伤痕、相同材料重复写入时保留原伤。设 N 为命中或结算条数、材料定义和伤痕数之和，时间 O(N log(N + 2))，额外空间 O(N)，无需扫描整个材料数组。
+
+[战损示例](../../examples/siege_wall.cpp)用构件替换、范围选格和逐击结算演示单锚、双锚墙的破口与修补。仅该示例组合 Building、Destruction 和 Voxel。独立对照 `check.v4` 在 5×3×3 小区域按格穷举 7,056 组球与柱，比较几何命中、实心目标和伤痕变化。V4、V5 的实际游戏帧成本未测。
+
 ## 本机测量
 
 2026-12-18，Intel Core Ultra 9 285K，Win64 Release，MSVC 19.38.33145。块长 16，单线程预热 32 轮，计时 501 轮。每轮处理 4,096 个单元，另测一次普通 `operator new` 分配次数。拆分和还原按每轮平均单格耗时统计，刷新和编辑按整批统计。
@@ -128,3 +155,17 @@
 | 全空 | 无 | 0.8 µs | 0.9 µs | 0 | 1 |
 
 以上仅测规则计算，包含结果构造，不含输入准备、核对和结果销毁。分配次数包含容器扩容。稀疏编辑涉及更多块时，映射的分配次数也会增加。未测引擎网格重建或物理开销。
+
+### 战损范围与重标
+
+2026-12-19，Win64 Release 三模块安装包，[bench.breach](../../tests/verification/benchmarks/breach.cpp) 单线程预热 32 轮、采样 501 轮。区域 20×32×20，厚五格墙在 Z = 6…10。球心 (8,8,8)，半径 4。各行单独计时，V5 样例每个实心格扣 10 点，V2 + V3 样例直接清除全部命中实心格。
+
+| 计算 | 中位数 | P95 | 每轮临时分配次数 | 每轮含结果的总分配次数 |
+| --- | --- | --- | --- | --- |
+| V4 选出 257 格 | 2.5 µs | 2.5 µs | 14 | 15 |
+| V5 收集 213 个目标，其中 115 格已有伤痕 | 3.8 µs | 3.9 µs | 2 | 3 |
+| V5 结算映射，清除 115 格、写入 98 条伤痕 | 8.6 µs | 8.7 µs | 41 | 44 |
+| V3 全实心 12,800 格重标 | 148.9 µs | 182.0 µs | 23 | 25 |
+| V2 + V3 墙上清除 213 格后重标完整区域 | 23.7 µs | 56.8 µs | 23 | 28 |
+
+这里只覆盖单区域固定样例。尚未测量多处同时受击、跨地基合并和动态网格更新。保留 V3 完整重标作为对照。

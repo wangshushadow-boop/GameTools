@@ -127,6 +127,20 @@ if(TARGET GameTools::Building AND TARGET GameTools::Destruction)
     add_executable(build_bridge build_bridge.cpp)
     target_link_libraries(build_bridge PRIVATE GameTools::Building GameTools::Destruction)
     add_test(NAME build_bridge COMMAND build_bridge)
+
+    add_executable(siege_bridge siege_bridge.cpp)
+    target_link_libraries(siege_bridge PRIVATE GameTools::Building GameTools::Destruction)
+    add_test(NAME siege_bridge COMMAND siege_bridge)
+
+    add_executable(siege_tower siege_tower.cpp)
+    target_link_libraries(siege_tower PRIVATE GameTools::Building GameTools::Destruction)
+    add_test(NAME siege_tower COMMAND siege_tower)
+
+    if(TARGET GameTools::Voxel)
+        add_executable(siege_wall siege_wall.cpp)
+        target_link_libraries(siege_wall PRIVATE GameTools::Building GameTools::Destruction GameTools::Voxel)
+        add_test(NAME siege_wall COMMAND siege_wall)
+    endif()
 endif()
 
 if(TARGET GameTools::Voxel AND TARGET GameTools::Destruction)

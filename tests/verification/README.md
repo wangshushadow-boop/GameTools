@@ -13,7 +13,7 @@ cmake --build build/verification/out --config Release --parallel
 ctest --test-dir build/verification/out -C Release -V --no-tests=error
 ```
 
-全量安装包注册 7 项对照和 8 项计时。只跑正确性可在最后一条命令后加 `-LE benchmark`，只测性能用 `-L benchmark`。仅复核建造规则用 `-R "^check[.](b1|distance)$"`。验证单模块时改用对应的安装路径和独立的构建目录，缺少依赖的项目会跳过。
+全量安装包注册 10 项对照和 12 项计时。只跑正确性可在最后一条命令后加 `-LE benchmark`，只测性能用 `-L benchmark`。仅复核原有吸附用 `-R "^check[.](b1|distance)$"`。验证单模块时改用对应的安装路径和独立的构建目录，缺少依赖的项目会跳过。
 
 ## 对照内容
 
@@ -22,16 +22,25 @@ ctest --test-dir build/verification/out -C Release -V --no-tests=error
 | [check.b1](checks/b1.cpp) | 整数平方距离与有序集合 | 73,728 组放置、拒绝与置换，共 147,456 次调用 |
 | [check.distance](checks/distance.cpp) | [Python 任意精度整数](checks/generate_distance.py)计算三轴平方距离，二分查找能覆盖最近候选的最小半径 | 固定种子 20261218，覆盖相邻半径、非零目标、真平局、次正规数及极大坐标，每组交换候选顺序再试一次 |
 | [check.d1](checks/d1.cpp) | Warshall 传递闭包 | 11,895 种图和固定点组合，共 281,259 次调用 |
+| [check.d3](checks/d3.cpp) | 穷举简单路径并逐牛顿轮流分载 | 固定种子 20261219 的 10,000 张六节点图，核对支撑状态、最优路径、各节点和边载荷 |
 | [check.v1](checks/v1.cpp) | [Python 整数](checks/generate.py)计算分块、索引与刷新范围 | 4,289 条输入，包含 64 位整数边界 |
 | [check.v2](checks/v2.cpp) | 遍历区域和六面邻居 | 37,912 组预览、提交及逆序操作，核对拒绝时的输入状态 |
 | [check.v3](checks/v3.cpp) | 曼哈顿距离与传递闭包 | 5 种形状、4 个起点，共 442,368 次调用 |
+| [check.v4](checks/v4.cpp) | 完整区域逐格几何查询与稠密耐久表 | 7,056 组球柱范围、命中上限、目标去重、清格和修补 |
 | [check.t2](../../examples/cut_wall.cpp) | `cut_wall --exhaustive` 逐格对照支撑图 | 15 格墙的所有切除子集，分别使用单锚、双锚，共 65,536 组 |
+| [check.t6](checks/t6.cpp) | 完整 D1、复用索引、零损耗 D3 和无超载 D5 互相核对 | 8,192 次拓扑查询与 256 次跨块桥面编辑。对照逐格图和片段图，检查重放和旧版本拒绝 |
 
 ## 计时口径
 
 [计时程序](benchmarks/)各自独立链接，按同一[测量方法](benchmarks/benchmark.hpp)预热 32 轮、计时 501 轮，报告中位数和 P95。每轮核对输出，输入重置、核对和结果销毁都在计时区间外。另跑一轮统计本线程普通 `operator new`，返回结果仍存活时已释放的分配计为临时分配。该指标不包含栈空间或专用分配器。
 
 CTest 串行运行各项计时。比较性能时使用相同机器、编译器、配置和输入，留意输出中每轮调用次数与单位。耗时随环境波动，测试只检查结果正确性。
+
+### 建造与战损
+
+- [bench.building](benchmarks/building.cpp) 分别测姿态生成、替换和批量放置。[bench.breach](benchmarks/breach.cpp) 单独测范围选格、伤痕和完整区域重标。
+- [bench.stability](benchmarks/stability.cpp) 用 512、2,048 节点的八层网格分别测试有向传播、分载和连锁失效。[bench.siege](benchmarks/siege.cpp) 测合并与分次断边、耐久、索引构建和复用。默认网格 2,048 节点，按上面 Win64 命令构建后运行 `./build/verification/out/Release/bench_siege.exe --large` 可加测 8,192、32,768 节点。八次累计查询在同一个样本中保留八份结果，前七次均无脱落。
+- 本机测量和使用边界见[建造](../../modules/building/README.md)、[结构破坏](../../modules/destruction/README.md)和[体素](../../modules/voxel/README.md)。上述测试不包括服务器请求、网络或引擎调用。
 
 ### 合成、属性、战斗与掉落
 
