@@ -339,3 +339,43 @@ python Tests/verify_journey.py DebugAnimation DebugServer DebugCatalog Mount Too
 **渲染卡顿**　开启截图时，输入事件发生在耗时的截图操作之后，原先用帧首时间记录松手，导致下一次按压早到 366 ms，专服拒绝。见 `P01-Archery-ez7kuy35/Server.log`。改用本机单调时钟计算按压、松弦回落和冷却，专服仍按模拟时钟裁决。保留截图复测后，`animation-a6-clock.txt` 三组均通过。命中测试直接输入指向训练兽的世界方向，实拍中的相机准星不用于该断言。鼠标和相机射线由 WeaponArt 独立覆盖。
 
 设置 `GH_PROFILE_POSE=1`、关闭截图，汇总 `P01-Archery-r921bgxg` 双端日志中的 `GHPose cost_us`。驾驶端 1851 次，P50 / P95 为 9.9 / 57.6 μs。观察端 1901 次，P50 / P95 为 10.9 / 55.2 μs。该短场景采样包含两名角色和换装、翻滚等阶段，未测 A6 专属增量、持续多射手并发或网络带宽。
+
+### 9.4 A6.5 弓箭实战修复
+
+**验收路径**　在 [GalaxyHaven](../GalaxyHaven/README.md) 根目录执行。一个编辑器专服、两个独立的 D3D11 图形客户端，限帧 60。第二轮在专服和每个客户端分别启用 50 ± 10 ms 发包延迟。需要对照画面时在启动前设置 `$env:GH_POSE_FRAMES='1'`。
+
+~~~powershell
+python Tests/verify_journey.py ArcheryInput WildArchery ArcheryParty ArcheryQuiver Archery ArcheryInterrupt WeaponArt --max-fps 60
+python Tests/verify_journey.py ArcheryInput WildArchery ArcheryParty ArcheryQuiver Archery ArcheryInterrupt WeaponArt --max-fps 60 --lag-ms 50 --variance-ms 10
+python Tests/verify_journey.py TrainingServer WildServer WildCombat FightAndLoot Mount ToolPose PackActions DebugAnimation DebugServer DebugCatalog
+~~~
+
+[新输入用例](../GalaxyHaven/Source/GalaxyHavenClient/Private/Tests/ArcheryInput.cpp) 从 Slate 注入按键、鼠标按下、移动和松开，按实际镜头修正准星。视图必须获得键盘焦点并捕获鼠标。攻击方向由地表视图计算。营地委托、测试靶位置、最后一箭库存和座位失效由测试布置。保留直接调用规则的边界测试，分开记录输入、权威裁决与观察端断言。自动化离屏运行并关闭声音，手动评价跟手感和试听仍需在游戏里进行。
+
+| 实战场景 | 检查内容 | 隔离环境的普通网络与延迟结果 |
+| --- | --- | --- |
+| ArcheryInput | H 上车、U 持弓、右键过肩、左键拉弓，W 前进后加 D 转向，松手射击，停车下车后按 R 制箭、K 换剑 | 两轮都只射一箭，训练兽 120 → 80。延迟轮松手速度 730.2 cm/s，驾驶端转向 38.4°，观察端 38.6° |
+| WildArchery | 在普通脱战距离外射中移动野怪，复核追击、第二次蓄力和射手归属 | 首箭分别在 21.71 米、21.76 米处发射。两端均见野怪追击，生命 80 → 40 → 0，射手剩 28 箭，观察者 30 箭 |
+| ArcheryParty | 两名射手接同一委托，交替命中三次，经历预警和反击后分别领取个人战利品 | 初次射距约 20.3 米和 22.9 米。两人生命剩 80 和 90，每人均可领取一次，弹药各扣 2 支和 1 支 |
+| ArcheryQuiver | 拉弓时拒绝制箭，F 拾取后松手，最后一箭后等冷却结束，再补箭、上车拉弓并使座位失效 | 仅一次发射。观察者看到空弦与重新搭箭。射手 1 → 0 → 10 箭，背包只提交拾取和制箭，失座后迟到的松手不再扣箭 |
+
+**规则边界**　野怪受箭伤后短暂失去视线时向最后已知位置移动，领地和持续遮挡仍限制追击。首轮山脊场景出现追击失败，后续移动靶会预检可走地面，未覆盖任意山脊的绕路寻径。训练兽独立保留同一生命的近战在场资格与限时箭伤贡献，反击需重新检查视线，补刀者也要满足奖励条件。座位失效使用当前机械独轮车的座位版本和可用状态。箭袋数量由拥有者接收，旁观者只需知道是否有箭和冷却结束时间。
+
+**调参**　[弓箭表](../GalaxyHaven/Source/GalaxyHavenGameplay/Public/Debug/GHArcheryParams.inl) 新增 12 项，覆盖采样与复核、步射后向容差、停箭、制箭木材、举弓、回弹、开肩、转体、伸展、准星反馈和音量。[野怪表](../GalaxyHaven/Source/GalaxyHavenGameplay/Public/Debug/GHWildArcheryParams.inl) 新增 3 项，[训练兽表](../GalaxyHaven/Source/GalaxyHavenGameplay/Public/Debug/GHTrainingArcheryParams.inl) 新增 4 项。现有 `Training.SpawnDistanceCm` 仍默认 450 cm，可调至 4500 cm。在地表召唤后生效，落点受地形和遮挡限制。
+
+**实际工作区复测**　GalaxyHaven 基于 `4343757`，保留工作区当前的热栏、地表界面和建造改动。使用平级 GameTools `aa47647` 的开发模式，68 项工具测试和 4 项游戏独立测试通过。核对了 28 个武器和依赖文件。远端 GameTools main 仍在 `f1b69f8`，无法通过该锁定版本复现本轮开发依赖，保留原有 `dependencies.yaml`。运行环境为编辑器专服与图形客户端，独立 Server、Client 目标验证编译。
+
+在 `Saved/Logs/P01-ArcheryInput-62fw3dbj` 中，延迟轮驾驶端松弦前移动 149.6 cm，转向 38.3°，速度 730.0 cm/s。观察端采样到转向 38.6°、拉弓移动峰值 695.7 cm/s。两端按照各自的帧与复制时刻读取，不能用两个峰值推算同一时刻的位置误差。专服只生成一箭，伤害 40，剩 29 箭。两端训练兽生命都为 80。
+
+**失败复盘**　隔离轮 `P01-WeaponArt-r6uj0gaf` 中，关闭野怪主动索敌仍允许随机野怪走进长剑范围，切剑后首击命中野怪并引发反击。固定靶场自动化通过 `-GHArcheryRange` 隔离随机刷怪。野怪追击仍由 WildArchery 与 WildCombat 专门覆盖。混合场景的近战选敌规则未改动。
+
+**最终结果与证据**　以下文件均相对 GalaxyHaven 的 `Saved/Logs/`。调试工具默认关闭。调试场景按独立测试进程授权。
+
+| 项目 | 结果 | 日志或画面 |
+| --- | --- | --- |
+| 弓箭全组 | 7 个场景在普通网络和延迟网络各通过一轮。14 轮共 42 份三端日志的地表与网格校验值均为 `2d8891fe`，未见错误、网络或角色告警。延迟组全部确认 50 ms 及 10 ms 浮动生效 | `a65-full.txt`、`a65-full-lag.txt` |
+| 双人射位复核 | 最后一次测试调整仅改变射手站位。先转向目标，再用 D 横移约 1.91 米避开摊位。两个客户端分别在约 20.3 米与 22.8 米处完成射击、受击和领奖，普通与延迟复测都通过 | `a65-latest-party.txt`、`a65-latest-party-lag.txt`，画面见 `P01-ArcheryParty-9z47_9hi/Client2-PartyDraw.png` |
+| 低帧率骑射 | `ArcheryInput --max-fps 30 --lag-ms 50 --variance-ms 10` 通过。驾驶端松弦速度 731.0 cm/s、转向 38.2°，观察端记录 731.2 cm/s 和 38.6°。专服扣一支箭，目标 120 → 80 | `a65-fps30.txt`、`P01-ArcheryInput-7fba5l94` |
+| 既有功能 | TrainingServer、WildServer、DebugServer、DebugAnimation、双端 Hotbar 与单客户端 PlacementInput 均通过。隔离环境另通过 WildCombat、FightAndLoot、Mount、ToolPose、PackActions | `a65-smoke.txt`，另见 GameTools 的 `build/A65/GalaxyHaven/Saved/Logs/a65-regression.txt` |
+| 调参 | 252 / 252 项通过越界拒绝、单步修改、观察端同步或本机隔离及复位。动作回归中基础伤害和箭速按同批修改从 20、3500 变为 28、4200 | `a65-bridge.txt`、`DebugBridge-udy9y1fk`、`P01-DebugAnimation-hc1mgquy` |
+| 构建 | Editor、Server、Client 通过。工程布局 12 项、调试隔离 7 项和动作清单 3 项通过 | `a65-latest-editor.txt`、`a65-verify-server.txt`、`a65-verify-client.txt`、`a65-active-tools.txt` |
