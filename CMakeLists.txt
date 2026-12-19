@@ -55,6 +55,7 @@ gametools_module(Destruction
     modules/destruction/src/topology.cpp
     modules/destruction/src/damage.cpp
     modules/destruction/src/stability.cpp
+    modules/destruction/src/footprint.cpp
     modules/destruction/src/load.cpp
     modules/destruction/src/collapse.cpp)
 gametools_module(Building

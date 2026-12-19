@@ -8,6 +8,8 @@ D1 接收无向连接图，`gametools::destruction::analyze_support` 同时忽�
 
 ## 如何调用
 
+小型平面支点集还可用 [supports_load](include/gametools/destruction/footprint.hpp) 复核载荷投影。支点、投影及允许偏移使用相同的局部长度单位。至少需要两个不同支点，两个或共线时按有限线段计算，其他情况使用凸包。负偏移、非有限输入拒绝。时间复杂度 O(n²)，不分配堆内存。支点是否有效、重量和弯矩由调用方判定。
+
 链接 `GameTools::Destruction` 或聚合库 `GameTools::GameTools`。节点和连接分别使用无符号 64 位 ID，允许 0、最大值和不连续编号。所有输入都是只读视图，ID 没有物理单位。
 
 | 参数 | 约定 |
