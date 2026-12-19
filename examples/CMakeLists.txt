@@ -35,6 +35,18 @@ if(TARGET GameTools::Combat)
     add_executable(combat_damage combat_damage.cpp)
     target_link_libraries(combat_damage PRIVATE GameTools::Combat)
     add_test(NAME combat_damage COMMAND combat_damage)
+
+    add_executable(combat_training combat_training.cpp)
+    target_link_libraries(combat_training PRIVATE GameTools::Combat)
+    add_test(NAME combat_training COMMAND combat_training)
+
+    add_executable(combat_effects combat_effects.cpp)
+    target_link_libraries(combat_effects PRIVATE GameTools::Combat)
+    add_test(NAME combat_effects COMMAND combat_effects)
+
+    add_executable(combat_preview combat_preview.cpp)
+    target_link_libraries(combat_preview PRIVATE GameTools::Combat)
+    add_test(NAME combat_preview COMMAND combat_preview)
 endif()
 
 if(TARGET GameTools::Inventory AND TARGET GameTools::Crafting AND TARGET GameTools::Equipment)
@@ -47,6 +59,12 @@ if(TARGET GameTools::Attributes AND TARGET GameTools::Combat)
     add_executable(equipped_hit equipped_hit.cpp)
     target_link_libraries(equipped_hit PRIVATE GameTools::Attributes GameTools::Combat)
     add_test(NAME equipped_hit COMMAND equipped_hit)
+endif()
+
+if(TARGET GameTools::Attributes AND TARGET GameTools::Combat AND TARGET GameTools::Skill AND TARGET GameTools::Action)
+    add_executable(combat_sequence combat_sequence.cpp)
+    target_link_libraries(combat_sequence PRIVATE GameTools::Attributes GameTools::Combat GameTools::Skill GameTools::Action)
+    add_test(NAME combat_sequence COMMAND combat_sequence)
 endif()
 
 if(TARGET GameTools::Resource)

@@ -77,7 +77,12 @@ gametools_module(Loot modules/loot/src/draw.cpp)
 gametools_module(Crafting modules/crafting/src/recipe.cpp)
 gametools_module(Attributes modules/attributes/src/value.cpp)
 gametools_module(Equipment modules/equipment/src/loadout.cpp)
-gametools_module(Combat modules/combat/src/damage.cpp)
+gametools_module(Combat
+    modules/combat/src/damage.cpp
+    modules/combat/src/strike.cpp
+    modules/combat/src/heal.cpp
+    modules/combat/src/contact.cpp
+    modules/combat/src/hit_window.cpp)
 gametools_module(Action modules/action/src/action.cpp)
 
 # 只让实现文件使用受检运算，不让使用者依赖第三方头文件。

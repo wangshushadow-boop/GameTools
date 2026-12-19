@@ -4,7 +4,9 @@
 
 **当前可用**　[建造](modules/building/README.md)支持接头吸附、占位检查、改建和蓝图批量放置。[结构破坏](modules/destruction/README.md)计算构件与接头耐久、有向支撑、简化分载和连锁脱落。[体素](modules/voxel/README.md)支持分块、批量编辑、范围命中、稀疏伤痕和跨块连通片。[背包](modules/inventory/README.md)支持堆栈转移和多物品批量增减。[空间数学](modules/math/README.md)提供双精度向量、对数螺线、四元数、归一化和旋转。
 
-[合成](modules/crafting/README.md)、[装备](modules/equipment/README.md)、[属性](modules/attributes/README.md)和[战斗](modules/combat/README.md)可以组合制作、换装和命中预览。[资源](modules/resource/README.md)、[技能](modules/skill/README.md)、[任务](modules/quest/README.md)、[经济](modules/economy/README.md)和[掉落](modules/loot/README.md)提供采集、学习、交付、报价及整数票号抽样。星球分区仍在规划中。
+[合成](modules/crafting/README.md)、[装备](modules/equipment/README.md)和[属性](modules/attributes/README.md)可以组合制作、换装和属性预览。[资源](modules/resource/README.md)、[技能](modules/skill/README.md)、[任务](modules/quest/README.md)、[经济](modules/economy/README.md)和[掉落](modules/loot/README.md)提供采集、学习、交付、报价及整数票号抽样。星球分区仍在规划中。
+
+[战斗](modules/combat/README.md)按输入快照计算混合伤害、穿透、护盾、治疗、格挡、招架、破防和削韧，并给出本步有效攻击时段。用[调参预览](examples/README.md#战斗调参和回放)比较窗口与消耗，用[双目标回放](examples/combat_sequence.cpp)验证多段命中和打断。
 
 [动作](modules/action/README.md)支持多组互斥、标签准入、取消窗口、优先级打断、时间线、限时输入缓存和快照回退。游戏负责应用动画、位移和业务效果。
 
@@ -27,6 +29,7 @@
 | 仅属性 | `cmake -DONLY=Attributes -P build.cmake` | `out/Linux/attributes-only/Release` |
 | 仅装备 | `cmake -DONLY=Equipment -P build.cmake` | `out/Linux/equipment-only/Release` |
 | 仅战斗 | `cmake -DONLY=Combat -P build.cmake` | `out/Linux/combat-only/Release` |
+| 战斗组合示例所需模块 | `cmake "-DONLY=Attributes,Combat,Skill,Action" -P build.cmake` | `out/Linux/attributes-combat-skill-action-only/Release` |
 | 仅资源 | `cmake -DONLY=Resource -P build.cmake` | `out/Linux/resource-only/Release` |
 | 仅技能 | `cmake -DONLY=Skill -P build.cmake` | `out/Linux/skill-only/Release` |
 | 仅任务 | `cmake -DONLY=Quest -P build.cmake` | `out/Linux/quest-only/Release` |
@@ -99,7 +102,7 @@ flowchart TD
 | [合成与生产](modules/crafting/README.md) | 汇总需求、产出和缺料 | 已实现 |
 | [属性](modules/attributes/README.md) | 合并固定值与基点修正，限幅 | 已实现 |
 | [装备](modules/equipment/README.md) | 检查冲突槽位并列出卸装实例 | 已实现 |
-| [战斗](modules/combat/README.md) | 单次命中、减免和倒地判定 | 已实现 |
+| [战斗](modules/combat/README.md) | 命中、混合伤害与护盾、治疗、防御反应、攻击有效段 | 已实现 |
 | [资源](modules/resource/README.md) | 有限采集与耗尽刷新 | 已实现 |
 | [技能](modules/skill/README.md) | 学习与释放条件、成本和等待时间 | 已实现 |
 | [任务](modules/quest/README.md) | 接单、累计、达标和交单 | 已实现 |

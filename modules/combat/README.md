@@ -1,13 +1,73 @@
 # 战斗
 
-[GameTools](../../README.md) · [公开接口](include/gametools/combat/damage.hpp) · [测试](tests/damage_test.cpp) · [示例](../../examples/combat_damage.cpp)
+[GameTools](../../README.md) · [调参和回放](../../examples/README.md#战斗调参和回放) · [独立对照](../../tests/verification/checks/combat.cpp) · [计时](../../tests/verification/README.md#角色战斗)
 
-已实现 B1R。链接 `GameTools::Combat` 或聚合库。`resolve_hit` 接收非负攻击、防御和当前生命，以及是否暴击、暴击倍率（10000 到 100000 基点）、减免（0 到 10000 基点）。非法输入返回原生命，扣减为零。
+链接 `GameTools::Combat` 或聚合库，使用命名空间 `gametools::combat`。库只计算结果，无全局状态和堆分配。所有入口均为 `noexcept`。预览与结算可复用同一份输入，权威方核对版本后提交一次。命中检测、实时属性、配置加载、动画、冷却、计时和网络由游戏管理。
 
-首先用攻击减去防御，最低为零。暴击时先乘倍率向下取整，再乘减免后的比例向下取整。理论伤害用 64 位整数表示，实际扣减至多为剩余生命。只对本次从存活变为倒地的目标返回 `downed_now`。常量时间，无堆分配。
+| 入口 | 适用范围 | 测试 |
+|---|---|---|
+| [resolve_hit](include/gametools/combat/damage.hpp) | 保留 B1R 六参单击，常量时间 | [damage](tests/damage_test.cpp) |
+| [resolve_strike](include/gametools/combat/strike.hpp) | 一次命中的混合伤害、固定穿透、整击格挡和吸盾，按分量数线性计算 | [strike](tests/strike_test.cpp) |
+| [resolve_heal](include/gametools/combat/heal.hpp) | 治疗封顶，常量时间 | [heal](tests/heal_test.cpp) |
+| [collect_hit_slices](include/gametools/combat/hit_window.hpp) | 按动作进度求本步有效攻击时段，按窗口数线性计算 | [hit_window](tests/hit_window_test.cpp) |
+| [resolve_contact](include/gametools/combat/contact.hpp) | 加入防御与韧性判定，内部只调用一次 `resolve_strike` | [contact](tests/contact_test.cpp) |
 
-游戏使用引擎的技能系统处理时序、命中、效果生命周期与网络预测。
+## 使用示例
 
-## 验收场景
+```cpp
+#include <gametools/combat/contact.hpp>
 
-同一组输入用作预览和结算时结果一致，减免达到上限时不产生负伤害。
+using namespace gametools::combat;
+const DamagePart parts[]{{100, 20, 5, 2500}, {10}};
+const Strike strike{parts, true, 15000};
+const Vitals before{60, 30};
+const Defense defender{.in_arc = true, .blocking = true, .stamina = 10, .poise = 6};
+const Impact impact{.blockable = true, .block_cost = 10, .block_bp = 5000, .poise_damage = 6};
+const auto result = resolve_contact(strike, before, defender, impact);
+// 先判断 result.hit.status。此处格挡成功，吸盾 30、扣血 25，剩余体力 0。
+```
+
+结果包含终值与差量。更新生命时选择写入 `after.hp` 或扣除 `applied`，两者只能用一次。接入防御后，直接使用 `ContactResult::hit`，不要再结算一次普通攻击。
+
+## 参数和取整
+
+生命、盾、攻击、防御、穿透、治疗、体力、成本和韧性值均为非负 32 位有符号整数。`full_bp` 表示一倍，等于 10000 基点。抗性和格挡减免在 [0, 10000]，暴击倍率在 [10000, 100000]。未暴击时仍校验倍率。负值、越界和非法末项均拒绝整击。检查 `HitStatus`，拒绝时差量和事件为零，原始状态逐字段返回。
+
+1. 游戏按自身伤害类型准备 1 至 `max_damage_parts`（16）项。对同一防御口径的攻击来源先用宽整数归并，每次相加如超出 INT32_MAX 就拒绝。全击共享暴击判定。无视防御和抗性可传零防零抗。分量表由调用方持有，`Strike::parts` 只在调用期间借用。
+2. 各项先以固定穿透抵消防御，最低为零。复用旧接口，从攻击中扣除有效防御，最低为零。暴击时乘倍率向下取整，再乘抗性后的比例向下取整。旧接口不单独计算穿透、盾或格挡。
+3. 用 64 位整数累加每项理论值，再乘剩余格挡比例并取整得到 `damage`。上例两项为 95 和 15，合计 110，格挡一半后为 55。活着时先按盾限幅得到 `absorbed`，余量再按生命限幅得到 `applied`。只有从正值降为零才报告 `shield_broken_now`、`downed_now`。已倒地时保留理论伤害，不扣血或盾。
+4. 治疗要求 `max_hp > 0` 且 `hp <= max_hp`。先按缺失生命限制恢复量再相加。满血、零治疗和倒地时成功但恢复零。回盾与复活由游戏处理。
+
+## 防御和受击
+
+`Defense` 是接触时的目标快照。`Impact` 控制这次攻击能否招架、能否格挡、格挡成本与减免、削韧量。先检查所有数值，包含此次不会用到的字段。成功后按表从上往下取首个匹配项。
+
+| 条件 | outcome | 资源变化 |
+|---|---|---|
+| 已倒地 | Inactive | 无 |
+| 本击闪避生效 | Evaded | 无 |
+| 正面、招架中且可招架 | Parried | 无，攻击者的反应由游戏处理 |
+| 正面、格挡中且可格挡，体力够用 | Blocked | 扣格挡成本，按格挡减免计算伤害，不削韧 |
+| 满足格挡条件但体力不足 | GuardBroken | 清空体力，无格挡减免，扣韧性 |
+| 其他 | Hit | 无格挡减免，扣韧性 |
+
+只有韧性从正值降为零时才返回 `poise_broken_now`。冲击量独立于实际扣血，护盾吸收不阻止削韧。无冲击的攻击传零。新倒地优先返回 `Reaction::Down`，其次是破防或本次失衡的 `Stagger`，其他情况为 `None`。硬直时间、霸体和回韧由调用方决定。
+
+## 时间线与调参
+
+从 [Action](../action/README.md) 推进前后的相对毫秒构造 `[from_ms,to_ms)`，满足 `0 <= from_ms <= to_ms <= duration_ms`，总时长为正。有效段表可空，最多 UINT32_MAX 项，按开始时间升序。每段是动作范围内的非空左闭右开区间，允许首尾相接。取消窗控制能否打断，攻击有效段控制何时需要检测接触。
+
+`collect_hit_slices` 先检查整表，再写入交集及原段号。输入输出不得重叠。非法结果为 `InvalidInput` 且数量为零，空间不足返回 `BufferTooSmall` 和所需数量，两者均不写缓冲区。零步长不产生切片。完成帧先处理最后的切片再 `finish`。步内切换动作时，在切换点拆步。
+
+游戏按切片检测目标，对同一攻击实例、段号和目标生命代次只结算首次有效接触。防住或闪避也消耗这一段机会。下一段使用最新状态。版本失效、非法输入和提交失败不记命中。网络请求回执、预测快照、攻击实例及奖励记录各自管理。
+
+调试工具可直接绑定下列输入和输出。游戏保存参数版本和分量数组，在招式启动时固定该次使用的参数。回放时保留接触时间、目标代次和当时的防御快照，避免读取修改后的配置。
+
+| 要调的内容 | 调用侧输入 | 观察结果 |
+|---|---|---|
+| 出手、连段间隔、取消和输入缓冲 | 动作时长、`HitWindow`、`action::Window`、输入过期时间 | 原段号、裁剪区间、打断和缓存决策 |
+| 伤害曲线与吸盾 | `DamagePart`、`Strike`、`Vitals` | 理论伤害、吸收、扣血、破盾及倒地 |
+| 招架时长、方向、体力及削韧 | 调用方按时间和方向生成 `Defense`，传入 `Impact` | 防御结果、体力和韧性余量、失衡与主反应 |
+| 持续伤害、叠层与回复 | 调用方的周期和叠层参数，单跳调用伤害或治疗 | 实际扣血、恢复、触发次数 |
+
+运行 `cmake -DONLY=Combat -P build.cmake` 验证单模块。[安装包示例](../../examples/README.md#战斗调参和回放)包含命令行预览、双目标回放和周期效果。回放及效果时序只在示例中实现。

@@ -15,6 +15,10 @@
 | [属性](attributes_value.cpp) | `GameTools::Attributes` | 合并固定值与基点修正，限幅 |
 | [装备](equipment_loadout.cpp) | `GameTools::Equipment` | 检查冲突槽位并列出卸装实例 |
 | [战斗](combat_damage.cpp) | `GameTools::Combat` | 单次命中、减免和倒地判定 |
+| [战斗训练](combat_training.cpp) | Combat | 对照旧普攻和重击，分两段破盾、扣血和治疗 |
+| [调参预览](combat_preview.cpp) | Combat | 命令行调整时序、攻防和体力，打印可重放的参数及结果 |
+| [双目标回放](combat_sequence.cpp) | Attributes、Combat、Skill、Action | 同一批接触在不同步长和顺序下结果一致，打断、重发和换代不重复结算 |
+| [周期与触发](combat_effects.cpp) | Combat | 刷新、到期、驱散、持续治疗、吸血与反伤由调用方组合 |
 | [资源](resource_harvest.cpp) | `GameTools::Resource` | 有限采集与耗尽刷新 |
 | [技能](skill_eligibility.cpp) | `GameTools::Skill` | 学习与释放条件、成本和等待时间 |
 | [任务](quest_progress.cpp) | `GameTools::Quest` | 接单、累计、达标和交单 |
@@ -43,6 +47,34 @@ ctest --test-dir build/example -C Release --output-on-failure --no-tests=error
 
 例如，Windows 下仅验证建造模块时，使用 `out/Win64/building-only/Release`。不同安装包建议使用不同的示例构建目录，避免混用 CMake 缓存。
 
+## 战斗调参和回放
+
+在仓库根目录用 PowerShell 构建四个模块和安装包示例。下列可执行文件路径适用于 Win64 的 Visual Studio 生成器。Linux 单配置生成器将安装目录中的 `Win64` 换成 `Linux`，可执行文件为 `build/combat-demo/combat_preview`。
+
+```powershell
+cmake "-DONLY=Attributes,Combat,Skill,Action" -P build.cmake
+cmake -S examples -B build/combat-demo -DCMAKE_BUILD_TYPE=Release "-DGameTools_DIR=$PWD/out/Win64/attributes-combat-skill-action-only/Release/lib/cmake/GameTools"
+cmake --build build/combat-demo --config Release
+ctest --test-dir build/combat-demo -C Release -R "^combat_" --output-on-failure --no-tests=error
+$preview = "./build/combat-demo/Release/combat_preview.exe"
+& $preview --help
+& $preview parry_ms=90
+& $preview parry_ms=91
+& $preview stamina=9
+& $preview block_cost=7 block_bp=6000
+```
+
+预览器只模拟一次接触，攻防共用 0 ms 起点。默认攻击段为 [100,160)，130 ms 接触，40 ms 开始举盾，招架持续 80 ms。第一行输出可复制的 `name=value` 参数，第二行输出防御、反应、数值变化和首次归零标志。用 `--help` 查看默认值与范围。时间参数在本示例限定为非负 i32 毫秒，库的时段接口支持 i64 毫秒。参数名未知、数字越界、窗口无效均返回非零。
+
+| 调整项 | 相同接触下的预期结果 |
+|---|---|
+| `parry_ms=90` | 恰好在招架右端点，格挡后伤害 45。吸盾 30、扣血 15 |
+| `parry_ms=91` | 接触仍在招架窗内，无伤害且不消耗格挡体力 |
+| `stamina=9` | 比成本少 1，破防后倒地，同时记录破盾和失衡 |
+| `block_cost=7 block_bp=6000` | 剩余体力 3，吸盾 30、扣血 6 |
+| `end_ms=130` | 攻击段已结束，输出 `outcome=Miss` |
+
+多段动作见 [combat_sequence.cpp](combat_sequence.cpp) 的 `Tuning` 和 `tune_and_replay`。回放开始时复制参数。把第一段起点从 100 ms 调到 110 ms 后，第一笔有效接触推迟到 150 ms，乙的闪避已经结束。修改成本和格挡比例只影响新回放。游戏可以在这个边界接入调试面板，并按配置版本保存输入和接触记录。
 
 ## 建筑战损
 

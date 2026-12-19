@@ -13,12 +13,13 @@ cmake --build build/verification/out --config Release --parallel
 ctest --test-dir build/verification/out -C Release -V --no-tests=error
 ```
 
-全量安装包注册 10 项对照和 12 项计时。只跑正确性可在最后一条命令后加 `-LE benchmark`，只测性能用 `-L benchmark`。仅复核原有吸附用 `-R "^check[.](b1|distance)$"`。验证单模块时改用对应的安装路径和独立的构建目录，缺少依赖的项目会跳过。
+全量安装包注册 11 项对照和 13 项计时。只跑正确性可在最后一条命令后加 `-LE benchmark`，只测性能用 `-L benchmark`。仅复核原有吸附用 `-R "^check[.](b1|distance)$"`。验证单模块时改用对应的安装路径和独立的构建目录，缺少依赖的项目会跳过。
 
 ## 对照内容
 
 | CTest 名称 | 参考方法 | 覆盖范围 |
 | --- | --- | --- |
+| [check.combat](checks/combat.cpp) | 商余缩放、按生命与盾总量回填、逐毫秒枚举、独立防御判定 | 72,000 组攻击（含 1,200 组旧接口）、484 组治疗、11,115 组窗口、7,050 组短缓冲区、6,912 组防御，另测极值、非法输入与置换 |
 | [check.b1](checks/b1.cpp) | 整数平方距离与有序集合 | 73,728 组放置、拒绝与置换，共 147,456 次调用 |
 | [check.distance](checks/distance.cpp) | [Python 任意精度整数](checks/generate_distance.py)计算三轴平方距离，二分查找能覆盖最近候选的最小半径 | 固定种子 20261218，覆盖相邻半径、非零目标、真平局、次正规数及极大坐标，每组交换候选顺序再试一次 |
 | [check.d1](checks/d1.cpp) | Warshall 传递闭包 | 11,895 种图和固定点组合，共 281,259 次调用 |
@@ -41,6 +42,20 @@ CTest 串行运行各项计时。比较性能时使用相同机器、编译器�
 - [bench.building](benchmarks/building.cpp) 分别测姿态生成、替换和批量放置。[bench.breach](benchmarks/breach.cpp) 单独测范围选格、伤痕和完整区域重标。
 - [bench.stability](benchmarks/stability.cpp) 用 512、2,048 节点的八层网格分别测试有向传播、分载和连锁失效。[bench.siege](benchmarks/siege.cpp) 测合并与分次断边、耐久、索引构建和复用。默认网格 2,048 节点，按上面 Win64 命令构建后运行 `./build/verification/out/Release/bench_siege.exe --large` 可加测 8,192、32,768 节点。八次累计查询在同一个样本中保留八份结果，前七次均无脱落。
 - 本机测量和使用边界见[建造](../../modules/building/README.md)、[结构破坏](../../modules/destruction/README.md)和[体素](../../modules/voxel/README.md)。上述测试不包括服务器请求、网络或引擎调用。
+
+### 角色战斗
+
+[bench.combat](benchmarks/combat.cpp) 和 [check.combat](checks/combat.cpp) 只依赖 `GameTools::Combat`。在上文 CTest 命令加 `-R "^(check|bench)[.]combat$"` 即可单独运行。每个计时样本调用 128 次，使用预建分量表和窗口缓冲区，核对校验和与普通 new 次数。以下为 Intel Core Ultra 9 285K、Win64、MSVC 19.38、Release 下单模块安装包的一次结果，单位为纳秒/次。
+
+| 入口 | 输入 | 中位数 | P95 |
+|---|---|---:|---:|
+| resolve_hit | 旧单击 | 2.34 | 3.12 |
+| resolve_strike | 1 / 4 / 16 个分量 | 30.47 / 48.44 / 116.41 | 30.47 / 48.44 / 117.19 |
+| resolve_heal | 满血 / 有效治疗 | 5.47 / 5.47 | 6.25 / 6.25 |
+| collect_hit_slices | 0 / 2 / 16 段 | 13.28 / 25.00 / 92.19 | 14.06 / 25.00 / 92.97 |
+| resolve_contact | 命中 / 招架 / 格挡 / 破防 | 32.03 / 31.25 / 31.25 / 32.03 | 32.03 / 34.38 / 32.03 / 32.03 |
+
+以上样本的普通 new 计数均为零。单击、单分量和完整接触执行的规则不同。计时包含结果读取与校验和累加，不含引擎碰撞、回放容器、日志或网络，不用来推算服务器并发量。
 
 ### 合成、属性、战斗与掉落
 
