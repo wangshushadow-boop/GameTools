@@ -1,0 +1,350 @@
+# GameTools 与 GalaxyHaven 框架优化 · 多 Agent 临时任务书
+
+**状态　待实施**　编制于 2026-12-19。本文用于派工、合并和验收。下文的任务编号、新文件名、字段和新增测试均为提案。已有实现和已复现问题单独列在第 2 节。
+
+[直接派工](#dispatch) · [基线](#baseline) · [分工与合并](#ownership) · [A 业务拆分](#services) · [B 配置驱动](#content) · [C 依赖锁](#lock) · [验收](#verify) · [交付](#handoff)
+
+| 要解决的问题 | 第一阶段完成时能观察到什么 | 主要改动位置 |
+|---|---|---|
+| A　业务集中在少数入口 | 近战期间工单完工，合法松键仍出招。交易、生产、战斗各自校验所需状态，新业务无需继续扩写 `Decide` | GalaxyHavenServer、Gameplay |
+| B　新增内容需要反复写代码 | 只增加一条商品和一条配方配置，重启测试服后两端可见，专服按新定义结算，原有内容行为不变 | GalaxyHavenGameplay、Client、Config |
+| C　依赖版本落后 | 从声明的远端取得锁定提交，干净副本能构建库和 UE 目标。缺少接口时，工具构建阶段给出具体文件和版本 | GalaxyHaven 的依赖文件、脚本与测试，GameTools 发布 |
+
+**范围选择**　A 覆盖现有 Journey 全部操作。B 先交付商品与配方两条可玩的完整流程，再按 B4–B7 扩到装备、技能、任务等内容。C 先查版本并补验证，满足发布条件后再落锁。保留目前的 UE 模块方向、独立 C++20 库及专服联机方式。本轮不引入数据库、通用事件总线、独立配置引擎或新插件。
+
+<a id="dispatch"></a>
+## 1. 可直接发给主 Agent 的指令
+
+> 执行 GameTools 根目录 `PLAN-framework-optimization.md`。你是主 Agent，先完成 M0，报告两个仓库当前提交、已有改动、基线结果和与本文的差异。明确共享接口和写入归属后，并行分派 A、B、C 三个子 Agent。第一阶段覆盖 A1–A4、B1–B3、C1–C3 和 M1–M3。按第 3 节分批汇合，由你独占请求协议、共享入口接线、联机脚本注册和最终构建。每卡先补能判断成败的测试，再实现，再交回文件清单、结果和未验项。已有正确实现直接复测，保护本机其他改动。未经用户授权不提交、不推送、不改变远端。候选提交尚未发布时继续完成 A、B 和 C 的本地验证，把正式落锁标为待发布。按第 7 节执行一服双端验收，按第 8 节交付。第一阶段通过后，再按用户指定的 B4–B7 批次继续。
+
+**单独执行时可复制下面任意一条。** 只做一条线时，主 Agent 仍负责该线必需的共享改动和验收。
+
+- **A 业务拆分**　“先执行 M0，再完成 A1–A4。保持现有内容和协议用法，先验证旧行为，拆分服务端处理和版本检查。重点复测工单完成与松键交错、重复领取、近战取消、库存失败不变。B 未合入时沿用旧报价与配方函数。”
+- **B 配置驱动**　“执行 B1–B3，迁移现有四种交易和两种配方。主 Agent 负责 M1、M2 的协议及服务端接入。用只改配置的新增商品和新增配方证明开发流程。A 未合入时由现有业务入口调用新规则，保留现有提交路径。”
+- **C 依赖修复**　“执行 C1–C3。核实远端可获取的候选提交，补充安装包消费和缺失头文件检查。只在发布条件成立后更新锁，并验证干净环境的 `--locked` 构建。保留普通开发模式，不动已有工作树。”
+- **扩展配置**　“基于已验收的 B1–B3，执行第 5 节指定的 B4、B5、B6 或 B7。先列出现有定义、消费点和联机用例，逐项迁移。用新增同类内容无需新增业务分支作为验收条件。”
+
+<a id="baseline"></a>
+## 2. M0 开工前复核
+
+### 2.1 已核实的事实
+
+| 位置 | 编制时看到的事实 | 实施时的处理 |
+|---|---|---|
+| [服务端入口](../GalaxyHaven/Source/GalaxyHavenServer/Private/Journey/GHJourneyService.cpp) | `Decide` 同时处理营地、战斗、骑乘、采集、生产、任务、装备、交易。统一版本检查位于疾步和近战分支之前，末尾 `default` 进入交易 | 先枚举当前操作和拒绝顺序，未知操作显式拒绝 |
+| [共享请求与回执](../GalaxyHaven/Source/GalaxyHavenGameplay/Private/Journey/GHJourney.cpp) | `Send` 填写多种版本并复用 `Sent`。`ServerAct` 保存最近 32 条回执。工单完成会递增 `Journal.Revision` | 工单与松键交错是源码推断的风险，尚无本轮联机复现。用 A1 固定交错顺序 |
+| [共享规则](../GalaxyHaven/Source/GalaxyHavenGameplay/Private/Journey/GHJourneyPlans.cpp) 与 [营地面板](../GalaxyHaven/Source/GalaxyHavenClient/Private/Journey/GHCampPanel.cpp) | `Price` 逐项判定商品，`Recipe(bool)` 在两种配方间选择，面板固定列出按钮。已有 F10 调参和按工单保存的数量 | 定义、展示、预览、专服计算和测试一起迁移 |
+| [依赖锁](../GalaxyHaven/dependencies.yaml) 与 [构建脚本](../GalaxyHaven/Scripts/workspace.py) | 对照 GameTools `2f5225e`、GalaxyHaven `ae5d9ec`。游戏正式代码使用 15 个模块的 28 个头文件，锁定的 `f1b69f8` 缺 12 个。已复现本机 `build tools --locked` 因版本不同而拒绝 | 文件缺口和锁定检查失败分别取证。未将旧版本完整 UE 编译当成已跑过的测试 |
+
+### 2.2 开工记录与边界
+
+1. 先读两库的 [GameTools 约定](AGENTS.md)、[首页](README.md)、[GalaxyHaven 约定](../GalaxyHaven/AGENTS.md)、[首页](../GalaxyHaven/README.md)和目标模块说明。复核 [合成](modules/crafting/README.md)、[经济](modules/economy/README.md)、[背包](modules/inventory/README.md)、[动作](modules/action/README.md)的状态归属。
+2. 从 GameTools 根目录运行下列只读命令。记录两端完整 SHA、已有变更和各任务将接触的文件。编制时游戏侧 `Scripts/workspace.py`、`Tests/check_layout.py`、`Tests/verify_journey.py`、调试代码等已有改动。若实施时仍在变化，先读差异，仅合并本任务所需片段。禁止重置、清空、暂存他人工作或覆盖整个文件。
+3. 跑第 7 节现有检查，至少保留 `TransactionReplay`、`CraftAndWear`、`MeleeInput` 的改动前结果。区分已存在的失败与本次引入的回归。缺工具时记录实际阻塞，继续其他可独立工作。
+4. 主 Agent 给子 Agent 同一份操作清单、接口草案和归属表。核实当前 `EGHAction`、`FGHJourneyRequest`、`FGHReceipt`、`FGHJournal`、`PriceVersion`、材料索引、配置来源、调试键和联机脚本支持的用例名。若代码已变化，在开工记录中修正对应卡片。
+
+```powershell
+git status --short --branch
+git rev-parse HEAD
+git -C ../GalaxyHaven status --short --branch
+git -C ../GalaxyHaven rev-parse HEAD
+Get-Content ../GalaxyHaven/dependencies.yaml
+git diff --stat
+git -C ../GalaxyHaven diff --stat
+```
+
+<a id="ownership"></a>
+## 3. 多 Agent 分工与合并顺序
+
+下表路径以 GalaxyHaven 为根。`Gameplay`、`Server`、`Client` 分别表示 `Source/GalaxyHavenGameplay`、`Source/GalaxyHavenServer`、`Source/GalaxyHavenClient`。同一时刻每个文件只有一个写入者。未列出的共享文件由主 Agent 分配后再写。
+
+| 写入者 | 独占文件与责任 | 交给主 Agent 的内容 |
+|---|---|---|
+| 主 Agent M | `Gameplay/Public/Journey/GHJourney.h`、`Gameplay/Private/Journey/GHJourney.cpp`、`Server/Private/Journey/GHJourneyService.*`、`Server/Private/GalaxyHavenServerModule.cpp`、`Tests/verify_journey.py`、现有跨域联机测试、根 README、UE 构建目标 | 协议、路由、候选状态提交、各组集成、测试注册和最终验收 |
+| 子 Agent A | `Server/Private/Journey/` 下新建的领域处理文件及私有上下文，`Server/Private/Tests/` 新增业务测试，`Client/Private/Tests/` 新增 `JourneyIsolation` 联机测试 | 每个操作的处理函数、版本依赖、旧分支移除范围、测试名和预期日志 |
+| 子 Agent B | `Gameplay/{Public,Private}/Journey/GHJourneyPlans.*`、新定义与校验文件、`Config/DefaultGame.ini` 对应段、`Client/Private/Journey/GHCampPanel.cpp`、新增配置测试和 `Catalog` 联机测试 | 目录查询、解析与试算接口，默认配置、独立测试配置、界面入口、调试参数映射 |
+| 子 Agent C | `Scripts/workspace.py` 的依赖检查、`Tests/check_layout.py`、`Tests/CMakeLists.txt`、新增安装包消费测试。`dependencies.yaml` 仅在 M 确认 C2 后由 C 写 | 远端证据、缺失接口清单、候选 SHA、锁变更、正反例和复现命令 |
+
+**共享文件处理**　M 负责在 `GHGalaxyGameState.h/.cpp` 中接入目录复制，B 提供数据结构和发布函数。调试注册、目录生成脚本和现有测试文件有并行修改时，B 提供所需差异，M 统一合并。A 不直接改旧服务入口，M 在同一批切换调用并移除等价旧分支。子 Agent 不同时启动 UBT、修改同一安装目录或抢用同一联机端口。
+
+| 批次 | 主 Agent | A | B | C | 允许进入下一步的条件 |
+|---|---|---|---|---|---|
+| 0 | M0 记录基线，约定接口 | 只读盘点 | 只读盘点 | C1 查版本 | 已确认写入范围和现有回归基线 |
+| 1 | M1 建立最小分派与测试入口，保留旧调用 | A1 复现，A2 拆动作类 | B1 定义和校验，保留旧函数签名 | C1 补缺口检查、准备干净副本 | A、B 的新增文件可编译，C 已给候选结论 |
+| 2a | 先合 A，验证原六项内容 | A3 拆营地事务，A4 回归 | B2 并行写新试算函数及等价测试，暂不替换旧调用 | C2 核实发布、更新锁或记录待发布 | 旧内容通过 A 的新执行路径，B 的六项对照一致 |
+| 2b | M2 合入协议、目录同步、调用和提交逻辑 | 检查新旧请求的分派和版本依赖 | B2 切换旧函数，B3 接界面与用例 | C3 准备干净验证环境 | 每条请求只有一套生效路径，新增条目可以从面板操作 |
+| 3 | M3 统一构建、联机、交付 | 修业务失败 | 修配置失败 | C3 配合锁定验证 | 每条线独立签收。未发布可交付本地结果，C 不得标为已完成 |
+
+**M1、M2 交接清单**　M 在开工记录中填好下表的最终签名和测试名。需要改动其他组的接口时先发给 M，避免多人各写一份适配代码。
+
+| 交接方向 | 生产方提供 | 消费方保证 |
+|---|---|---|
+| A → M | 从操作到领域的显式映射、每条操作所需版本、检查函数、返回值和可写状态 | M 统一调用。立即执行的动作不进入库存提交流程，候选库存和进度仅由一处提交 |
+| B → A、M | 按 ID 查询只读定义、生成有效报价、从副本试算交易和配方。返回失败原因与实际投入产出 | M 传入权威目录和当前库存，A 校验对应业务条件。界面预览不预扣，不将客户端报价直接传给提交函数 |
+| A、B → M | 新增场景名、启动参数、进入条件、每端断言、超时和失败日志 | M 注册脚本，先检查场景能被发现，再保存三端原始结果 |
+| C → M | 候选 SHA、远端引用、游戏侧安装路径、缺失列表和消费测试名 | M 确认发布证据并安排构建时段，最终核对 UE 链接目录和测试时所用副本 |
+
+<a id="services"></a>
+## 4. A 线　拆分业务入口，消除无关状态冲突
+
+### A1　先证明交错问题
+
+1. 从 [`UGHJourney::Send`](../GalaxyHaven/Source/GalaxyHavenGameplay/Private/Journey/GHJourney.cpp) 到 [`FGHJourneyService::Decide`](../GalaxyHaven/Source/GalaxyHavenServer/Private/Journey/GHJourneyService.cpp) 追踪请求。记录发出时和裁决时的请求号、角色代次、按压号、目标代次、个人进度、库存、布局、动作帧及结果。
+2. 测试中先开工并成功按下近战，保留一份松键意图。让工单在服务端进入 `Ready`，保证只有个人进度版本变化，再提交保留的请求。不要依赖固定睡眠碰运气。可用现有测试入口保存旧版本，在收到完工通知后构造同一序列，用服务器日志证明先后顺序。
+3. 对照组保持条件相同，改成换武器、角色换代、目标换代、错误按压号或已取消的按压。只放行无关状态变化。记录改造前结果，若当前版本已修复，保留回归测试即可。
+
+### A2　分离战斗、移动与骑乘
+
+M1 保留 `UGHJourney::ServerAct` 的请求编号、回执、重放和动作校正，保留 [服务端委托绑定](../GalaxyHaven/Source/GalaxyHavenServer/Private/GalaxyHavenServerModule.cpp)。`Decide` 只做公共前置检查、明确分派和结果返回。A 提供按业务拆分的服务端私有函数，优先沿用现有动作组件和 GAS。
+
+公共前置检查只取专服、权威、控制器与当前角色绑定、世界就绪和操作合法性。分支按需获取营地、库存、任务状态等。同步检查客户端 `Send` 的无条件库存依赖，避免服务端已解耦而客户端仍发不出请求。角色授权、动作准入、有效距离、遮挡和资源检查维持原本语义。
+
+| 处理范围 | 现有操作 | 必须核对的内容 |
+|---|---|---|
+| 近战 | `Charge / ReleaseCharge / CancelCharge` | 当前角色与生命代次、按压编号、锁定目标及代次、实际手持状态和动作规则。保留合法无目标空挥。取消只作用于匹配的按压或缓存 |
+| 训练 | `Guard / MultiHit` | 开发服开关、营地训练兽身份、遭遇代次、练习动作条件 |
+| 移动与骑乘 | `Dash / Mount / Dismount` | 已学习、当前体力与冷却、移动状态、骑乘位置及工具冲突。下车路径不受营地或库存变化阻断 |
+| 营地和遭遇 | `Open / Hunt` | 当前世界、已有营地、站点距离及生成条件。已连接的重复打开保持原版本 |
+| 内部击败 | `Defeated` 及内部 `Attack` | 客户端直接提交 `Attack` 必须拒绝。确认参与者后按遭遇代次去重，抽取结果和任务推进各一次 |
+
+**近战边界**　战斗不比较无关的 `Journal / Inventory / Layout / PriceVersion`，仍按[动作组件](../GalaxyHaven/Source/GalaxyHavenGameplay/Private/Action/GHActions.cpp)和[接触判定](../GalaxyHaven/Source/GalaxyHavenGameplay/Private/Combat/GHMeleeContact.cpp)复核权威状态。若原先依靠某个粗粒度版本防止武器被替换，先补等价的手持身份或代次校验。保留松手拒绝后清理本次按压的行为，旧号不能清掉新按压。疾步仍由 [GAS](../GalaxyHaven/Source/GalaxyHavenGameplay/Private/Abilities/GHAbilities.cpp) 扣费和施加冷却。
+
+### A3　拆分营地事务，保留一次提交
+
+| 处理范围 | 现有操作 | 校验与写入边界 |
+|---|---|---|
+| 采集 | `Harvest / Mine` | 点位版本、库存和布局、距离与容量。提交成功才减余量 |
+| 生产与建厂 | `Start / Collect / BuildMill` | 开工核对配方、工单、设施和库存。建厂额外核对建造版本、费用、地基和占位。领取按已存工单身份、阶段、地点和容量处理，不按新配方重算 |
+| 制作与换装 | `Craft / Wear / Remove` | 制作核对配方与库存。换装核对实例、格位、冲突和最终容量。满包拒绝不丢装备 |
+| 交易 | `SellMetal / SellWood / BuyBrick / BuyMetal` | 对应商品与有效报价、可用余额、库存、布局、距离。钱包与货物一起生效 |
+| 委托与战利品 | `Accept / TurnIn / Loot` | 接取锁定目标与奖励，交单按原快照。战利品使用已抽取结果，入包成功后才移除待领记录 |
+| 学习 | `Learn` | 学习资格、报价、余额和授予结果。授予失败不扣款，成功后无可失败的后置扣款步骤 |
+
+- 由 M 调用 A 的处理函数。把只读上下文和候选变更分开，允许按需传入库存及个人进度副本。保留 `FGHJourneyService` 对 `UGHJourney` 的现有访问边界，不向所有领域开放可写 `Journal`、掉落队列或计时器。只读分支避免复制整份背包。
+- 先试算，校验版本和溢出，确认全部可提交后再写入。沿用 `CommitSnapshot`。建厂如需先生成临时 Actor，失败时销毁并解除关联。扣料成功后才启动计时器。已提交后再发手势和通知。失败不能留下半笔资产或重复副作用。
+- 每个分支列出相关版本。已有 `Journal.Revision` 可继续承担复制和确实依赖整份日志的请求。若两种无关业务仍会互相拒绝，优先使用已有 `OrderId`、阶段、点位、遭遇或报价版本，必要时只为受冲突影响的状态新增独立修订号。不能通过整体删除旧版本校验来消除失败。
+- 未知枚举、非法定义和未授权内部操作统一拒绝。枚举末项比较、`default` 转交易以及界面用 `>= Dash` 推断动作类型的写法改成显式分类。新增操作要有唯一处理者，未注册时拒绝。
+
+### A4　验收与交接
+
+- [ ] 每个现有 `EGHAction` 均有唯一的路由测试。公共入口不包含配方、交易、授予、攻击时机等业务计算。没有复制到新文件后继续保留的旧执行分支。
+- [ ] `JourneyIsolation` 验证工单完工与松键交错。合法请求只出招一次，接触最多结算一次，工单仍可领取。A1 对照组不造成非法伤害。另一客户端看到正确动作和结果，看不到私人账目。
+- [ ] 相同编号相同内容返回原业务结果，动作校正取最新帧。同号改参拒绝，超出 32 条窗口的旧请求不重新执行。不同请求号重复领取同一工单仍只给一份。
+- [ ] 保留原有错误原因、失败后的状态和允许的清理动作。增加未授权内部攻击、过期库存、余额不足、满包、最后一份资源争夺、锯木厂失去支撑和重复击败通知用例。
+- [ ] 对比拆分前后同一批操作的专服处理耗时和库存副本次数，至少覆盖松键、开工和交易。无法测量时写明环境限制。
+
+<a id="content"></a>
+## 5. B 线　让配置决定商品和配方
+
+### B1　定义、装载与验证
+
+**首批选型**　沿用 [`UCLASS(Config=Game)`](../GalaxyHaven/Source/GalaxyHavenGameplay/Public/Combat/GHTrainingRules.h) 和 [DefaultGame.ini](../GalaxyHaven/Config/DefaultGame.ini)。在 Gameplay 的 Journey 目录新增小型定义表。服务端启动时读取，按世界生成经过校验的只读目录。结构变化随新会话生效，运行时数值覆盖继续使用 [GHJourneyParams.inl](../GalaxyHaven/Source/GalaxyHavenGameplay/Public/Debug/GHJourneyParams.inl) 及现有 F10 通道。
+
+| 定义 | 建议字段 | 必须拦截 |
+|---|---|---|
+| 公共字段 | 正整数 `DefinitionId`、类型、显示名、显示顺序、适用站点、启用状态 | 重复 ID、数组下标充当 ID、未知类型、缺少关联、无效站点 |
+| 商品 | 买入或出售、材料键、每次数量、最小货币单位的单价、可选的现有调参键 | 方向错误、未知材料、非正数量或单价、越界和乘法溢出 |
+| 配方 | 即时或工单、输入材料列表、产物及数量、工作时长毫秒、允许的工位 | 空投入、非法产物、数量汇总溢出、错误时长、配方与工位不匹配 |
+| 调参绑定 | 每个数值使用常量或经过允许的调参键，两者只选一项 | 类型、单位、上下限或生效领域不匹配。不得按任意字符串读写调试参数 |
+
+材料键映射到[现有材料表](../GalaxyHaven/Source/GalaxyHavenGameplay/Public/Inventory/GHMaterials.h)，保持原库存索引顺序。首批工单支持已有木材到木板的加工方式和新增的同类条目。即时制作保留勘探背包的独立实例和格位语义。对当前无法执行或退款的材料组合，在加载时拒绝，不能读入后默默按木材处理。
+
+加载失败要报告配置段、定义 ID、字段和原因。整批通过后才发布。测试重载失败保留上个有效目录，首次启动无有效目录时禁用相关交易或制作并明确报错。不要阻塞无关的移动和战斗。目录、索引和调试覆盖按世界隔离，禁止在每帧或每次点击时读文件。
+
+### B2　把原有六项内容迁移到定义表
+
+以下编号为建议值，M0 先检查现有编号占用。默认数值来自当前调试参数，迁移后仍沿用原键和生效时机。
+
+| 建议 ID | 原入口 | 默认结果 | 应保留的参数键尾名 |
+|---|---|---|---|
+| 1001 | `SellMetal` | 出售 2 金属，增加 20 星币 | `SellMetalCount / SellMetalPrice` |
+| 1002 | `SellWood` | 出售 2 木材，增加 4 星币 | `SellWoodCount / SellWoodPrice` |
+| 1003 | `BuyBrick` | 减少 10 星币，获得 1 砖块 | `BuyBrickPrice` |
+| 1004 | `BuyMetal` | 减少 15 星币，获得 1 金属 | `BuyMetalPrice` |
+| 2001 | `Start` | 扣 2 木材，3 秒后可领 1 木板 | `OrderWood / OrderPlanks / OrderDurationMs` |
+| 2002 | `Craft` | 1 木板与 1 金属制作 1 件勘探背包 | `GearPlank / GearMetal` |
+
+1. B 提供按 ID 查询、报价、配方预览和候选库存试算。继续调用 `economy::quote`、`crafting::plan_recipe` 和现有库存布局规则。已有 `Price(Action)`、`Recipe(bool)` 等入口在迁移期只做默认 ID 映射，迁移调用方后删除不再需要的包装。不得保留第二套价格或配方常量。
+2. M2 为同类商品和配方提供通用操作，建议 `Trade / StartRecipe / CraftRecipe`。每种行为只有一个入口，新增条目不增加枚举。保留原枚举值，旧调用发出前归一到已知默认定义。兼容旧请求时，只允许旧操作与固定条目对应，禁止通过旧入口绕过报价、库存、站点或禁用检查。
+3. 在 [请求与回执](../GalaxyHaven/Source/GalaxyHavenGameplay/Public/Journey/GHJourney.h) 增加稳定条目 ID 和必要的目录版本。请求仍带本次有效报价版本。客户端不能指定价格、产量、消耗或任意材料。`Sent` 每次构造先重置无关字段，编号保持单调。重放比较包含新字段，同号换 ID 或版本必须冲突。回执和等待提示能区分同类不同条目。
+4. M 将已校验的公开目录及其修订号通过 [GameState](../GalaxyHaven/Source/GalaxyHavenGameplay/Private/Galaxy/GHGalaxyGameState.cpp) 同步，覆盖晚加入。只发客户端需要的展示和预览数据，私人日志仍仅复制给主人。目录未到或已过期时禁止用旧价格确认。F10 覆盖由服务端产生对应领域的新报价版本，客户端显示值和版本取自同一有效快照。无关领域调参不能使松键或领取失效。
+5. 服务器按稳定 ID 重新查定义并复核类型、站点、距离、权限、版本和持有状态，再交 A3 提交。已开工单记录条目 ID、实际扣除、实际产出、时长和工单号。运行中改变参数不修改旧单。失去地基时未完成退原料，已完成保留成品。满包时保留待领结果，重试不重算。
+6. B 将面板的固定商品和配方按钮改成按站点及排序字段生成，显示数量、费用、产物、时长和拒绝原因。顺序相同时按 ID 排序。目录更新时刷新，避免逐帧重新建表。原来的穿戴、交单、学习、领取等独立操作保持可用。
+
+### B3　通过只改配置的实验签收
+
+第一次用原始配置完成六项等价测试。第二次复用同一份已编译程序，仅在隔离测试配置增加下列两行等价数据。不得为这两个 ID 增加 C++ 分支、特制按钮或正式服默认条目。
+
+| 测试条目 | 初始状态和操作 | 预期 |
+|---|---|---|
+| `1091` 买木板 | 余额 20，买 1 木板，单价 7 | 两端看到同一报价。买方余额 13、木板增加 1。旁观者库存不变 |
+| `2091` 批量锯木 | 3 木材，消耗 3 木材，2000 ms 产 2 木板 | 开工剩 0 木材。完工后只入包 2 木板。满包重试、工单重发、改价不重复结算 |
+
+- [ ] 测试配置通过专用测试启动参数或隔离副本载入。客户端不预装新增条目也能从服务端看到正确内容。恢复默认配置并重新启动后测试条目消失。
+- [ ] 交换配置顺序不改变 ID 含义。同号改条目、伪造 ID、错误操作类别、关闭条目、旧报价、无权限和非法数量全部拒绝。记录拒绝前后的余额、库存、版本、工单、计时器与相关世界对象。
+- [ ] 重复 ID、未知材料、异常调参键、超范围值及溢出均可定位。新单使用新值，旧单与旧奖励保持快照。通过默认服、调试服和晚加入场景。
+- [ ] 交付一页以内的新增商品和配方操作说明，包含真实可复制的配置、验证命令和常见错误。明确新增物品种类或全新行为仍需对应的执行代码。
+
+### B4–B7　后续配置迁移卡
+
+B3 通过后按下表独立派工。先复用现有内容做等价迁移，再用一条新增定义验收。每卡只迁移已有行为能表达的内容。多人同时开发时按领域独占文件，目录注册、公共类型和跨域测试统一交 M 合并。
+
+| 卡片 | 前置与负责区域 | 必须完成的实例和拒绝用例 |
+|---|---|---|
+| B4 物品、装备、武器 | B3 后，Inventory、Planet 装备及 Combat 武器参数 | 将物品身份、允许槽位、攻击形状、窗口和资源引用分开。用同一挥砍行为新增武器变体，验证换装、延迟松键、非法槽位和旧攻击快照 |
+| B5 技能、效果 | B3 后，Abilities、Action、Combat。涉及武器时等待 B4 | 学习费用、消耗、冷却与现有 GAS 行为关联。新增同类技能定义，验证重复学习、资源不足、打断与只扣一次。效果仅迁移已有类型 |
+| B6 任务、怪物、掉落 | B3 后，Journey、Combat、Rewards。新物品引用等待 B4 | 将任务目标、奖励、怪物属性与掉落表通过稳定 ID 关联。新增同类委托，验证同场贡献、重复击败、满包重领及旧任务奖励保持 |
+| B7 建筑、生产设施 | B3 后，Building、Journey 生产。扩展材料先确认 B4 映射 | 用相同几何与支撑行为配置变体，核对客户端预览和服务端费用。支持新产物前补齐工单投入、产出、退款和容量的通用快照，复测拆厂、补建和晚加入 |
+
+<a id="lock"></a>
+## 6. C 线　修复版本并防止再次脱节
+
+### C1　复核接口差异，补上构建前检查
+
+编制时锁定版本为 `f1b69f810182b167e062e6b248ba282f1568210b`。可优先核对候选 `aa476471edc40c4c048dde6eedc62ffd9b928db9`，它包含楼板支点判定，直到 `2f5225e` 之间只有计划文档变化。这个候选尚未在本任务中确认已发布。实施时优先选择已发布、覆盖当前实际接口且通过验证的提交。
+
+从 GameTools 根目录执行下面的只读诊断。该脚本比较当前游戏正式源码的直接引用和 Git 树。编制时旧锁缺建造 3、战斗 3、结构破坏 4、体素 2 个头文件。若数量变化，按实际列表调查。
+
+```powershell
+$lock = (Get-Content -Raw ../GalaxyHaven/dependencies.yaml | ConvertFrom-Json).gametools.revision
+$used = @(rg --no-filename --no-line-number -o --replace '$1' '^\s*#\s*include\s*[<"](gametools/[^>"]+)' ../GalaxyHaven/Source -g '!**/Tests/**' -g '!*Test.cpp' | Sort-Object -Unique)
+if ($LASTEXITCODE -ne 0 -or !$used.Count) { throw "没有读到游戏的 GameTools 引用" }
+foreach ($rev in @($lock, 'HEAD')) {
+    $files = git ls-tree -r --name-only $rev -- modules
+    if ($LASTEXITCODE -ne 0) { throw "本地没有提交 $rev，请在独立副本复核" }
+    $headers = $files | Where-Object { $_ -match '/include/gametools/' } | ForEach-Object { ($_ -split '/include/')[1] }
+    $missing = @($used | Where-Object { $_ -cnotin $headers })
+    Write-Output "$rev  引用 $($used.Count)  缺失 $($missing.Count)"
+    $missing
+}
+```
+
+C 负责把防回退检查放进游戏仓库现有构建流程。
+
+1. 现有 [Tests/check_layout.py](../GalaxyHaven/Tests/check_layout.py) 检查锁的格式与工程结构。保留它可离线运行的特性。补测试覆盖错误 SHA、工作树有改动、开发模式提示继续、锁定模式拒绝、缺失头文件和安装目录残留旧文件。用临时目录或模拟数据，禁止改动真实依赖来制造失败。
+2. 在 `workspace.py build tools` 安装后，使用 Python 标准库检查 `Source` 中实际引用的 `gametools/...` 路径，覆盖正式与测试源码。对照本次安装清单及实际文件，不能因为历史文件留在磁盘就放行。失败列出引用文件、缺失头文件、锁定 SHA、实际 SHA 和安装路径。日常构建不增加联网或 `rg` 依赖。
+3. [Tests/CMakeLists.txt](../GalaxyHaven/Tests/CMakeLists.txt) 目前主要消费 Inventory、Math。新增链接实际安装包的 C++20 小程序，至少调用 `collect_hit_slices`、`supports_load` 及一个实际使用的建造、体素接口，断言预期结果。避免只包含头文件或仅检查文件存在。覆盖“头文件齐全但库缺符号”的失败路径。
+4. 新增检查先在隔离样本上证明确实能拦截问题，再用当前候选验证通过。旧锁缺文件属于接口问题，当前工作树与锁不符属于版本问题，日志应分别指出。
+
+### C2　确认已发布，再更新依赖锁
+
+- 从 `dependencies.yaml` 读取声明的仓库地址。在新建且此前不存在的临时目录，直接从该远端克隆完整仓库，确认候选提交能从远端分支或标签取得。记录引用名和完整 SHA。本机 `HEAD`、旧的 `origin/main` 缓存或本地克隆成功均不能证明远端已发布。
+- 如无满足条件的已发布提交，交付所需最小提交范围、缺口与本机构建记录。由已有发布授权的负责人核对待发布历史，完成发布后重新从远端取证。未授权时不推送，禁止用本地路径替代仓库地址。A、B 可继续使用开发模式。
+- 条件满足后，M 复核所选版本，C 仅更新 `dependencies.yaml` 中 `gametools.revision` 的 40 位提交号。保持路径、仓库地址、静态库类型和引擎配置不变。若别人已更新依赖，先验证新值，禁止覆盖回较旧候选。
+
+### C3　用干净副本复现
+
+临时任务书本身可能使本地 GameTools 工作树不干净。保留它及用户的其他文件。使用 C2 从远端获得的新副本，检出候选提交并确认 `git status --porcelain` 为空。游戏侧用包含本次改动、无旧安装产物的隔离验证目录完成最终复现，避免旧的 `BuildArtifacts` 影响结果。
+
+在 GalaxyHaven 根目录运行下列 PowerShell。先将 `$cleanTools` 赋为 C2 的干净副本绝对路径，将 `UE_ROOT` 指向已有引擎目录。只在当前进程临时设置依赖路径。
+
+```powershell
+$expected = (Get-Content -Raw dependencies.yaml | ConvertFrom-Json).gametools.revision
+if (!$cleanTools -or !(Test-Path -LiteralPath $cleanTools -PathType Container)) { throw "请指定 C2 的干净副本" }
+$actual = git -C $cleanTools rev-parse HEAD
+if ($LASTEXITCODE -ne 0 -or $actual -ne $expected) { throw "干净副本与依赖锁不符" }
+$dirty = git -C $cleanTools status --porcelain
+if ($LASTEXITCODE -ne 0 -or $dirty) { throw "依赖副本不可用或有改动" }
+$previous = $env:GAMETOOLS_ROOT
+try {
+    $env:GAMETOOLS_ROOT = (Resolve-Path -LiteralPath $cleanTools).Path
+    python3.14 Scripts/workspace.py build tools --locked
+    if ($LASTEXITCODE -ne 0) { throw "锁定构建或安装包消费失败" }
+    python3.14 Scripts/workspace.py build all --locked
+    if ($LASTEXITCODE -ne 0) { throw "UE 锁定构建失败" }
+} finally {
+    $env:GAMETOOLS_ROOT = $previous
+}
+```
+
+- [ ] 记录远端可取证据、构建实际使用的路径、完整 SHA、平台、工具链、CTest 和 Editor、Game、Client、Server 各目标结果。
+- [ ] 已验证错误版本和脏副本在锁定模式下被拒绝，普通开发模式仍允许匹配接口的本机工作树并明确提示偏离。
+- [ ] 指向候选的普通开发构建成功不能代替锁定构建。未获发布授权、远端不可达、缺工具链或 UE 目标未验证时，分别标记对应步骤。
+
+<a id="verify"></a>
+## 7. M3 联合验收
+
+### 7.1 合并检查与现有命令
+
+由 M 统一执行，命令失败即记录退出码和首个原因。子 Agent 在不共用构建输出的情况下可先做独立测试。以下采用本机 PowerShell，其他环境使用对应 Python 3 和引擎路径。先确认 CMake、CTest 与游戏所需的工具链可用。
+
+**GameTools 根目录**　确认候选库独立构建、测试与安装通过。候选与当前 HEAD 不同时，须在候选副本再执行一次。
+
+```powershell
+cmake -P build.cmake
+git diff --check
+```
+
+**GalaxyHaven 根目录**　以下为开发模式回归。C3 的 `build all --locked` 已覆盖同一合入版本时，不必重复编译。正式联机证据应来自对应的已编译目标。
+
+```powershell
+$env:UE_ROOT = (Resolve-Path ../ThirdPart/UnrealEngine).Path
+python3.14 Tests/check_layout.py
+python3.14 Tests/check_debug_catalog.py
+python3.14 Tests/check_debug_isolation.py
+python3.14 Tests/test_debug_replay.py
+python3.14 Scripts/workspace.py build tools
+python3.14 Scripts/workspace.py build editor
+git diff --check
+```
+
+**联机回归**　使用 [verify_journey.py](../GalaxyHaven/Tests/verify_journey.py) 按场景启动新专服和两个独立客户端。`Server`、`ContactServer` 和 `DebugServer` 是服务端自动化，单独记录，不能代替双端结果。
+
+```powershell
+python3.14 Tests/verify_journey.py Server ContactServer DebugServer
+python3.14 Tests/verify_journey.py AirCombo MeleeInput MeleeCancel HitFeedback HitRace Actions Mount Guard MultiHit
+python3.14 Tests/verify_journey.py CraftAndWear HarvestRace FightAndLoot QuestTradeSkill TransactionReplay Mill ProductionPose
+python3.14 Tests/verify_journey.py BlueprintMill DebugDomains DebugLateJoin DebugReplay
+```
+
+**待新增场景**　A、B 分别交付测试代码，M 负责把场景名、测试服开关、日志断言和失败退出码注册进脚本。注册后执行，若已有同等覆盖则在交付单写明替代测试及断言。
+
+```powershell
+python3.14 Tests/verify_journey.py JourneyIsolation Catalog CatalogReject CatalogLateJoin
+python3.14 Tests/verify_journey.py JourneyIsolation TransactionReplay Catalog --lag-ms 80 --variance-ms 20
+```
+
+### 7.2 必须保留的证据
+
+| 验收场景 | 专用服应证明 | 甲、乙两端应证明 |
+|---|---|---|
+| `JourneyIsolation` | 工单与松键交错顺序明确，合法输入只执行一次。失效目标、换代和取消后不补击 | 甲校正到权威动作，乙看到对应出手。甲能正常领取，乙无法看到甲的私人数量 |
+| `TransactionReplay` 和 `HarvestRace` | 重放、同号改参和过期请求正确区分。最后一份资源只结算一次 | 一人成功一人拒绝，库存合计守恒。失败后可按新版本重试 |
+| `Catalog` | 六个旧条目和两个测试条目有明确 ID、报价、实际扣付和版本。无重复扣款 | 两端都能从实际面板选择新增条目，预览与同快照结果一致，余额和库存彼此隔离 |
+| `CatalogReject` | ID 冲突、禁用、错误类型、旧版本和满包拒绝，状态不变。旧工单退款或领取沿用原值 | 拒绝原因可见，刷新后可继续。调参前开工和调参后开工分别核对 |
+| `CatalogLateJoin` | 甲在场时调整有效参数，乙稍后进入，专服只发布有效公开目录 | 乙看到当前价格，旧价请求被拒绝。不会出现重复按钮、空按钮或甲的私有进度 |
+| `BlueprintMill` | 原有失去支撑前后两种时序继续通过 | 未完工退原料、已完成领成品，重复操作不增加物品 |
+
+每组保留测试名、客户端角色、种子、版本、实际命令、退出码和三端日志路径。延迟参数分别作用于发包端，不当作实测 RTT。禁止只凭进程退出、界面截图或单条成功日志签收。
+
+<a id="handoff"></a>
+## 8. 交付、回退与完工判断
+
+**主 Agent 的合并顺序**　先接入可独立验证的 C1 和 A1 用例，再以旧配置完成 A 的分派与提交改造。随后切换到 B 的定义表、协议和 UI。C2 满足条件后单独更新依赖锁，最后用 C3 的产物跑 M3。若 C2 可提前完成，可先落锁并在 A、B 合入后重新验证最终版本。
+
+**回退边界**　A 保留改造前的成功和拒绝样本，失败时只撤回尚未通过的处理分支。B 的协议、目录和面板作为一个兼容批次验证，坏配置保留最近一次有效快照。C 的锁改动独立审查，不能只回退到已知缺接口的旧 SHA 后继续发布当前游戏。任何回退只处理本任务变更，禁止使用整库重置或清空用户目录。
+
+**子 Agent 交接模板**
+
+```text
+任务编号与负责人
+基线提交、已经存在的改动
+变更文件与接口，仍需主 Agent 接线的内容
+已实现行为及未实现内容
+用例、预期值、实际值、退出码、日志路径
+拒绝前后哪些状态保持不变
+性能实测或未测原因
+剩余风险、依赖和回退范围
+```
+
+**主 Agent 签收表**　只在有对应证据时更改状态。实施结果另附简短记录，历史 `docs/` 保持原样。
+
+| 项目 | 初始状态 | 签收标准 |
+|---|---|---|
+| M0 | 待复核 | 两库基线、写入人、原有失败和共享契约均已记录 |
+| A1–A4 | 待实施 | 路由覆盖全部操作，交错、取消、资产原子提交和重放回归通过 |
+| B1–B3 | 待实施 | 原六项等价，只改配置新增两项，默认服、调试服、晚加入和异常输入通过 |
+| C1 | 待实施 | 旧版本缺口可以复现，新增检查能拦截，候选安装包编译链接通过 |
+| C2–C3 | 待核实发布 | 远端可取得锁定提交，干净副本完成工具及所有 UE 目标锁定构建 |
+| M1–M3 | 待实施 | 共享接线完成，最终版本的专服和两端回归证据齐全，无新增未解释失败 |
+| B4–B7 | 后续批次 | 逐卡记录实际迁移范围，不计入首批已完成项 |
