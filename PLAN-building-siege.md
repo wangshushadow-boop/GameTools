@@ -1,17 +1,17 @@
 # 复杂建造与建筑战损 · 分阶段开发任务书
 
-> 临时设计与交接 · 2026-12-19 · **H0、H1 和 [H1.5 自由建造](#free-build) 已接入，实测范围见[执行记录](#delivery)**。GameTools 规则与示例已实现，V6 依测量暂缓。接续[自由搭建与破坏](PLAN-build-destroy.md)和[多材质积木](PLAN-block-building.md)。先看[第 9 节的执行记录](#delivery)。各模块 README 和头文件给出最终接口，以下设计样例不规定游戏数值。
+> 临时设计与交接 · 2026-12-19 · **H0、H1、[H1.5 自由建造](#free-build) 和 [H2 改建与积木炮击](#h2) 已接入，实测范围见[执行记录](#delivery)**。GameTools 规则与示例已实现，V6 依测量暂缓。接续[自由搭建与破坏](PLAN-build-destroy.md)和[多材质积木](PLAN-block-building.md)。先看[第 9 节的执行记录](#delivery)。各模块 README 和头文件给出最终接口，以下设计样例不规定游戏数值。
 
 **游戏目标与当前验证范围**　两人用地基、柱、梁搭一座双支点连廊。先损伤接头，再打断一侧。另一侧支撑足够时桥面保留，最后一处失效时上层构件只掉一次。清理后原址重建，旧命中重发不能误伤新件。T3 用纯 C++ 快照验证双地基、桥面和挂灯。游戏 H1 采用一块地基、相邻双柱和一根梁，按游戏原有弯矩与承载能力判定。跨地基共同承重与独立挂灯仍只在样例中演示。
 
-[派工](#dispatch) · [现状与边界](#baseline) · [共同约定](#contract) · [建造](#building) · [结构](#destruction) · [体素](#voxel) · [联合验收](#integration) · [游戏接入](#game) · [H1.5 自由建造](#free-build) · [多 Agent 分工](#free-build-agents) · [验证和交接](#verify)
+[派工](#dispatch) · [现状与边界](#baseline) · [共同约定](#contract) · [建造](#building) · [结构](#destruction) · [体素](#voxel) · [联合验收](#integration) · [游戏接入](#game) · [H1.5 自由建造](#free-build) · [多 Agent 分工](#free-build-agents) · [H2 改建与炮击](#h2) · [验证和交接](#verify)
 
 <a id="dispatch"></a>
 ## 1. 下一位 Agent 从这里开始
 
 ### 接续工作
 
-> 下一阶段为 H2 改建与积木炮击。保留 H1 的双接头、静载与弯矩回归，复用 H1.5 楼层、姿态、实际承载面和占位校验。未发布的本地 GameTools 不写入远端依赖锁。
+> 下一阶段为 H3 蓝图与连锁。沿用 H1.5 的楼层、姿态、实际承载面和占位校验，复用 H2 先准备残件、再扣料和发布的顺序。保留双接头、静载、弯矩和旧爆破回归。未发布的本地 GameTools 不写入远端依赖锁。
 
 **H1.5 首批任务原始派工示例（已实施）**
 
@@ -230,7 +230,7 @@ flowchart LR
 | H0 接入准备，S0 后 | 核对 `GHHomeBuilding.h`、`GHBuildingSupport.cpp`、`GHBuildRequest.cpp`、`GHBuildingSync.cpp`。列出旧请求、断边、静载和 CRC 字段，固定旧用例结果 | 本地构建消费正确的 GameTools。旧联机测试可复现，区分本地路径与锁定发布版本 |
 | H1 模块战损，H0 + T3 | 新构件采用端点级连接。共享层适配 B2/D2/D3，先旁路比较，专用服裁决命中和损伤，客户端预览当前接头、切换候选并显示拒绝原因 | 拆断两节点间一条边仍受支撑。两人抢同一端点只成功一次。断最后一边三端成员一致，失败不重复扣血 |
 | [H1.5 自由建造](#free-build)，H1 + B1/B2 + D3 | 分离原地转向与换接头，适度放宽摆放，增加楼板、楼梯与分层支撑，统一预览、连放和权威复核 | 倾斜星面上 15° 地基接缝正确。两人可上楼，断柱后只移交失稳部分。抢建、恢复和重放不串层 |
-| H2 改建与积木炮击，H1.5-D + T4 | 在 `GHBlockRequest.cpp`、`GHBlockMaterial.cpp`、墙编辑和残件准备流程复用现有材料、库存和分页。新增范围伤害入口，旧爆破保留原行为 | 同一模拟步内，命中和抢修按服务端确认的顺序结算。积木击穿后双方实际可穿过缺口，玩家挡住时补洞失败。触发残件创建失败后无半次提交 |
+| [H2 改建与积木炮击](#h2)，H1.5-D + T4 | 在 `GHBlockRequest.cpp`、`GHBlockMaterial.cpp`、墙编辑和残件准备流程复用现有材料、库存和分页。新增范围伤害入口，旧爆破保留原行为 | 同一模拟步内，命中和抢修按服务端确认的顺序结算。积木击穿后双方实际可穿过缺口，玩家挡住时补洞失败。触发残件创建失败后无半次提交 |
 | H3 蓝图与连锁，H2 + T5 | 选用新模板进行 D4/D5 旁路对照。整理与旧弯矩、偏载和接地区域规则的差异。蓝图旋转、镜像、材料预扣及确认由游戏处理 | 双人抢建、缺最后一份料、原址重建和拆除预览。旧屋顶单柱超弯矩仍脱落。撞击与绞盘同一步命中不重复断边 |
 | H4 压测与恢复，H3 + T6 | 记录 `GHBuildingPhysics.cpp`、`GHBuildingImpact.cpp`、`GHBuildingDebris.cpp`、`GHBuildingReplica.cpp` 的阶段耗时、队列和流量 | 同一建筑集中受击与多个地基同时受击分别压测。掉包、跨页、断层、晚加入、旧碰撞句柄均可恢复或明确拒绝。大型残骸挡路由权威碰撞判定 |
 
@@ -462,6 +462,45 @@ python Tests/verify_journey.py BlockBridge BlockRepair Mill Impact Tow HomeReope
 - **鼠标选件合并复测**　并行输入改动生效后重建三个目标，见 `H15-merge-{editor,client,server}.log`。在 `H15-mouse.log` 中，PlacementInput、ContinuousPlacement、DragWall 分别通过至版本 6、2、9。检查背包内数字键不选件，鼠标点选只进预览、切换保留光标、静止长按不重复、移动后继续施工，以及墙格拖动、补洞和引爆。
 - **终轮双端**　`H15-merged-lag.log` 的四个新场景均确认三端各启用 60 ms 发包延迟，两个客户端全部通过。按 SnapPlacement、FreePlacement、MultiLevel、PlacementReplay 顺序，终版建筑 CRC 为 `b8ffa78a`、`2851ad91`、`dff7fbc6`、`a6cbe4e3`，与 `H15-finalrun.log` 和 `H15-traffic.log` 中各自最后一次成功的无延迟结果一致。位姿摘要只在同一轮的各端比较。
 
+<a id="h2"></a>
+### H2 · 改建与积木炮击
+
+开发基线为 GameTools `022e3bd`、GalaxyHaven `8316cf6`。游戏通过 `BuildArtifacts/GameTools/Win64` 使用本机安装包。B3、V4、V5 和 D2 的现有接口可以完成本轮工作，未改变公共库接口及游戏的依赖锁。
+
+| 接入项 | 实现与限制 | 复核重点 |
+| --- | --- | --- |
+| [墙体置换](../GalaxyHaven/Source/GalaxyHavenGameplay/Private/Building/GHWallReplacement.cpp) | 只接受未切割的静态整木墙。B3 校验原槽、墙底和梁座，继承楼层、承载面和朝向，旧件退出，新件另取 ID。断开的梁边同步迁移，复核整根地基静载 | 石墙加重并增强承载。门框移除 7×11 格，无梁座。丢失必保接头、过载、库存过期或不足时保留旧现场。材料和门框标志跟随墙片、残件和分页复制 |
+| [积木范围命中](../GalaxyHaven/Source/GalaxyHavenGameplay/Private/Building/GHBlockRequest.cpp) | 试射枪增加独立炮击模式。V4 按格心距离选取命中地基内的静态积木，V5 与 D2 按材质结算。只有击穿才切分和重算支撑，伤痕由专服私有 | 同一射击冷却，复核手持物、射线、操作号和版本。旧操作重放必须匹配原意图。只改伤痕不升几何版本。保留数字键 0 的原建筑爆破 |
+| [残件与拆除](../GalaxyHaven/Source/GalaxyHavenGameplay/Private/Building/GHBuildingPhysics.cpp) | 拆除预览按排除目标后的实际支撑图计算脱落组数与件数。专服准备完残件后再扣料或提交积木伤痕 | 开发自动化注入残件创建失败及付款拒绝。检查旧碰撞、构件、版本和库存状态，恢复后再提交 |
+| [操作与调参](../GalaxyHaven/README.md#自由建造与拆除) | 选墙后点「改石墙」或「改门框」。手持试射枪按 R 切换炮击。调参局沿用「选位吸附」分组和整批校验 | `Building.StoneWallCost`、`Building.ShellRadiusCm`、`Building.ShellDamage`、`Building.ShellInterval` 默认分别为 1 份、80 cm、50 点和 0.5 s。质量和形状按固定模板处理 |
+
+在 GalaxyHaven 根目录按下列顺序复现。UE 编译结束后再运行联机验收，避免首端启动等待构建锁。双端用例每轮使用独立专服及两台客户端进程，种子 2026。新增用例见 [H2NetworkTest](../GalaxyHaven/Source/GalaxyHavenClient/Private/Tests/H2NetworkTest.cpp)，每页一件。
+
+```powershell
+python Tests/check_layout.py
+python Scripts/workspace.py build tools
+python Tests/check_debug_catalog.py
+python Tests/check_debug_isolation.py
+python Tests/verify_journey.py BuildingServer PlacementInput FieldPack DebugPlacement
+python Tests/verify_journey.py WallReplace BlockSiege
+python Tests/verify_journey.py WallReplace BlockSiege --lag-ms 60
+python Tests/verify_journey.py Wall Blast BlockBridge BlockRepair
+python Tests/verify_journey.py HomeReopen MultiLevel PlacementReplay
+```
+
+**H2 执行记录（2026-12-19）**
+
+- 游戏安装包通过 67 项 CTest、4 项安装后消费测试。使用同一套 MSVC 14.44.35207 在 `build/h2-game-v1444` 编译运行 `siege_bridge` 和 `siege_wall`，两项通过。使用本机另一套旧工具链时链接失败，复现时给 CMake 指定 `-T version=14.44.35207`。
+- 专服 `P01-BuildingServer-gfho2kih` 的 25 项测试通过，包含上下层同槽、过载、门框必保边、球形边界、混材伤痕、复制拒绝与 HomeScene 失败注入。直接拆地基时预计掉落一组一件，地基失去接触时地基和墙一起移交。
+- `P01-WallReplace-8aq3ts2p` 由两端抢改翻面墙 2，编号 4 的石墙保留原梁 3。两人石材从各 2048 变为 2048 和 2047。邻墙 5 改成门框 6，门洞可穿、过梁阻挡，终版 6，三端 CRC `2980d0a1`。
+- `P01-BlockSiege-sxt9gwx7` 的专服第 803 帧按序处理操作 8、9、10。先修复，再炮击至版本 7，旧版修复被拒。原操作重放只回执。55 个石格清掉 37 个，两个客户端各走完三个路点，有人时拒绝填格，走开后补一格至 19 格。终版 8，三端 CRC `c1fa2a76`。
+- `P01-DebugPlacement-63t7_6yf` 双端收到 3 份、60 cm、22 点、0.75 s 的参数批次。下一批包含非法吸附区间和 99 点伤害，整批拒绝，伤害仍为 22，版本仍为 1。`P01-PlacementInput-r6uu9nec` 为单客户端鼠标用例，核对切换改建模式、返回普通放置和原有输入。
+- 三端各加 60 ms 发包延迟后，`P01-WallReplace-ea3swzc6`、`P01-BlockSiege-v2x10p1g` 仍通过。炮击轮第 785 帧处理三笔请求，玩家各走三个路点。两轮终版 CRC 均与无延迟时一致，每轮单独核对所有版本的地形、建筑和姿态。
+- `P01-Wall-lhv_z3_y` 和 `P01-Blast-xpmwydlh` 均至版本 5，旧 CRC 仍为 `7fb36a1a`、`6c084e41`。两端的 Blast 留存格数依次为 220、126、85。`P01-BlockBridge-_4wudmk2` 两个木墩各两发击穿。`P01-BlockRepair-gpe3dp3x` 木石各先挨一发并修复，再分别打两发、五发击穿。抢建后至版本 10，三端 CRC `5e377f3c`。这些检查由联机脚本自动执行。
+- FieldPack 首轮因另一端仍等待 UE 启动检查而在步骤 0 超时。保持 35 秒上限，重跑 `P01-FieldPack-10u0utv9` 两端通过，包含 R 切换炮击并返回单发、鼠标射击。重开用例 `P01-HomeReopen-mp7zp9ja` 两端恢复至建筑 11、地形 2、104 个样本、残件组 3。
+- `P01-MultiLevel-_84darsd` 双层建造至版本 15。首次 PlacementReplay 中并行链接占用构建工具，晚加入端尚未进场，首端等待超时。结束该轮并重新链接 Editor 后，`P01-PlacementReplay-s6r8ec3u` 晚加入端从版本 9 开始，恢复并忽略重复版本 12，两端完成至版本 13。
+- Win64 Development 三个构建目标均通过。共享工作树的构建日志为 `batch3-editor.txt`、`H2-editor-final.log`、`a5-client.txt` 和 `a5-server.txt`。联机使用编辑器专服与两个独立离屏客户端。构建期间 UE 启动等待 SDK 检查曾使 BuildingServer 和 Blast 在监听前超时，构建结束后用同一超时设置重跑。未做跨公网、打包版本和 H4 大规模连续炮击压测。
+
 <a id="verify"></a>
 ## 9. 验证、计时和交接
 
@@ -549,7 +588,8 @@ H4 另测 1、8、32 个受击地基，分别施加单发与同一模拟步 8 �
 | H1.5-B | 双端通过 | FreePlacement 版本 7。摆件被玩家挡住时拒绝，离开后可放。验证进入、保持、退出对齐与 Ctrl 脱附，挖掉编号 5 的防御墙底座后，编号 6 仍独立接地。Mill 验证锯木厂操作区阻挡和加工中的拆除保护 |
 | H1.5-C | 双端通过 | MultiLevel 版本 15。双方各走十个路点，楼上角色中心相对地基高度 408.047、407.972 cm。上柱 8 断两边后独立脱落，清理后重建为 9，旧命中无效 |
 | H1.5-D | 双端与 60 ms 延迟通过 | PlacementReplay 版本 13。乙从版本 9 晚加入，漏收 12 后从每页一件的完整快照恢复，再收旧包状态不变。ContinuousPlacement 静止不重复，移动后到版本 2 |
-| H2–H4 | 待另行安排 | H1.5-D 完成后按第 8 节推进改建与范围破坏、蓝图与连锁、集中压力及恢复 |
+| [H2](#h2) | 双端与 60 ms 延迟通过 | WallReplace 版本 6，BlockSiege 版本 8。双端抢建、同帧抢修、真实穿越和占位拒绝见执行记录 |
+| H3–H4 | 待另行安排 | 按第 8 节推进蓝图与连锁、集中压力及恢复 |
 
 **评审后的取舍**　B3 保留连接时校验组合用途，防止替换把承重端点悄悄降为装饰。D2 仅结算耐久并区分同号目标。D5 接收损毁 ID 和容量。V5 独立验证原始伤痕与材料，不重复实现伤害算法。索引由调用方按拓扑版本持有，暂未引入局部裁图、物理引擎或跨模块链接依赖。
 
