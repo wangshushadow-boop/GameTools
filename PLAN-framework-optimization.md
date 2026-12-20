@@ -1,6 +1,6 @@
 # GameTools 与 GalaxyHaven 框架优化 · 多 Agent 临时任务书
 
-**状态　B4、B5 已通过 Editor 快速验收，C2 已落锁，C3 独立 Server 构建暂停**　2026-12-20 更新。第 2 节保留编制时的基线，第 3–7 节保留派工与验收方案。实际结果和限制见[签收表与实施记录](#handoff)。
+**状态　B4–B6 已通过 Editor 快速验收，C2 已落锁，C3 独立 Server 构建暂停**　2026-12-20 更新。第 2 节保留编制时的基线，第 3–7 节保留派工与验收方案。实际结果和限制见[签收表与实施记录](#handoff)。
 
 [直接派工](#dispatch) · [基线](#baseline) · [分工与合并](#ownership) · [A 业务拆分](#services) · [B 配置驱动](#content) · [C 依赖锁](#lock) · [验收](#verify) · [交付](#handoff)
 
@@ -350,7 +350,17 @@ python3.14 Tests/verify_journey.py JourneyIsolation TransactionReplay Catalog --
 | M1–M3 | 开发模式通过 | 共享接线完成，最终版本的专服和两端回归证据齐全，无新增未解释失败 |
 | B4 | Editor 增量编译与一服双端快速验收通过 | 新增同类剑和头盔，验证换装、非法槽位、迟到输入和旧攻击快照 |
 | B5 | Editor 增量编译与一服双端快速验收通过 | 通过配置新增两条疾步类技能，验证独立授权和冷却、资源不足、打断、重复学习与请求重放 |
-| B6–B7 | 后续批次 | 任务与怪物掉落、建筑与生产设施尚未迁移 |
+| B6 | Editor 增量编译与一服双端快速验收通过 | 按编号关联委托、训练兽和掉落，验证协作、重复击败、满包重领与旧单奖励 |
+| B7 | 后续批次 | 建筑、生产设施尚未迁移 |
+
+### B6 实施记录
+
+- GalaxyHaven 从 `087a3f3` 更新到 `afcc4cb`。三个 Agent 分别负责目录、怪物战斗和客户端联机用例。专服发布可接委托和怪物属性，掉落表保留在专服。默认林地清障 5001 关联训练兽 6001 和金属表 7001。沿用单人同时一单、营地同时一只训练兽的规则，已交单编号本局内不能再次领奖。野外游荡怪物保持独立，不计营地贡献，不发放营地掉落。见[配置示例](../GalaxyHaven/README.md#增加狩猎委托怪物和掉落表)。
+- 在当前 UE 5.9 工作树仅增量构建 Win64 Development 的 `GalaxyHavenEditor`。首轮 UBA 45 步 58.51 秒。GameTools `d364447` 与锁定的 `aa47647` 之间只有计划文档变动，静态库内容不变。工程检查 16 项、调参索引 317 项、GameTools CTest 68 项和游戏侧 CTest 5 项全部通过。未编译独立 Server，未跑全量回归。
+- 本轮在 GalaxyHaven 运行 `python3.14 Tests/verify_journey.py --quick QuestServer QuestVariant FightAndLoot QuestTradeSkill ArcheryParty --port 8704`。专服 7 项自动化和前三组双端验收通过。调参测试把已接委托从目标 2 次、奖励 125 调成 3 次、奖励 1，旧单仍按 2 次发放 125 星币，重复交单不再入账。
+- 测试专服用 `-GHQuestVariantTest` 追加巡猎 5091、巡猎兽 6091 和砖块表 7091。两个客户端收到目录版本 `1422275225`，均未收到抽样表。两人同场各命中两次，每人仅产生一份待领结果。背包满时保留原材料、数量及表版本，整理后每人领取 2 份砖块、交单获得 137 星币。默认目录版本 `2094348097`，单人击败时另一名旁观者没有获得奖励。
+- 首轮协作射击超时。修复测试中屏幕中心与长弓准星位置不一致、相机缓存引起的瞄准偏差，增加射界检查和未命中的快速诊断。后续命令均用 `python3.14 Tests/verify_journey.py --quick` 加用例名和 `--max-fps 60 --port 8704`。四轮日志依次为 `b6-quick-01.log` 至 `b6-quick-04.log`，退出码依次为 1、1、1、0。第二轮 `ArcheryParty ArcheryInput WildArchery` 只有骑射通过，第三轮 `ArcheryParty WildArchery` 野外射击通过，最后一轮 `ArcheryParty ArcheryInput` 两组均通过。最终两名射手共射三箭，各领奖一次。
+- 汇总 7 项专服测试和 6 组一服双端，各场星球种子 70435876，地形与网格 CRC 均为 `2d8891fe`。本机 [验收摘要](../GalaxyHaven/Saved/Logs/b6-evidence.json) 保留最终通过的 19 份进程日志路径和结果。同目录保留 `b6-editor-01.log` 至 `b6-editor-04.log`、`b6-layout.log`、`b6-debug-catalog.log` 和 `b6-tools.log`。
 
 ### B5 实施记录
 
