@@ -20,16 +20,14 @@ add_library(GameTools::GameTools ALIAS GameTools)
 target_compile_features(GameTools PUBLIC cxx_std_20)
 install(TARGETS GameTools EXPORT GameToolsTargets ARCHIVE DESTINATION lib)
 
-function(gametools_module name)
-    if(NOT name IN_LIST gametools_enabled)
-        return()
-    endif()
+foreach(name IN LISTS gametools_enabled)
     string(TOLOWER "${name}" folder)
     set(target GameTools${name})
     set(headers "${CMAKE_CURRENT_SOURCE_DIR}/modules/${folder}/include")
+    list(TRANSFORM gametools_${name}_sources PREPEND "modules/${folder}/src/" OUTPUT_VARIABLE sources)
 
     # 每份实现只编译一次。单模块库和聚合库都包含实际目标文件。
-    add_library(${target}Objects OBJECT ${ARGN})
+    add_library(${target}Objects OBJECT ${sources})
     target_compile_features(${target}Objects PRIVATE cxx_std_20)
     target_include_directories(${target}Objects PRIVATE "${headers}")
     set_target_properties(${target}Objects PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)
@@ -46,45 +44,7 @@ function(gametools_module name)
 
     install(TARGETS ${target} EXPORT GameToolsTargets ARCHIVE DESTINATION lib)
     install(DIRECTORY "${headers}/" DESTINATION include)
-endfunction()
-
-gametools_module(Inventory modules/inventory/src/transfer.cpp modules/inventory/src/batch.cpp)
-gametools_module(Math modules/math/src/space.cpp)
-gametools_module(Destruction
-    modules/destruction/src/support.cpp
-    modules/destruction/src/topology.cpp
-    modules/destruction/src/damage.cpp
-    modules/destruction/src/stability.cpp
-    modules/destruction/src/footprint.cpp
-    modules/destruction/src/load.cpp
-    modules/destruction/src/collapse.cpp)
-gametools_module(Building
-    modules/building/src/placement.cpp
-    modules/building/src/socket.cpp
-    modules/building/src/snap.cpp
-    modules/building/src/replacement.cpp
-    modules/building/src/batch.cpp)
-gametools_module(Voxel
-    modules/voxel/src/chunk.cpp
-    modules/voxel/src/edit.cpp
-    modules/voxel/src/components.cpp
-    modules/voxel/src/footprint.cpp
-    modules/voxel/src/cell_damage.cpp)
-gametools_module(Resource modules/resource/src/harvest.cpp)
-gametools_module(Skill modules/skill/src/eligibility.cpp)
-gametools_module(Quest modules/quest/src/progress.cpp)
-gametools_module(Economy modules/economy/src/trade.cpp)
-gametools_module(Loot modules/loot/src/draw.cpp)
-gametools_module(Crafting modules/crafting/src/recipe.cpp)
-gametools_module(Attributes modules/attributes/src/value.cpp)
-gametools_module(Equipment modules/equipment/src/loadout.cpp)
-gametools_module(Combat
-    modules/combat/src/damage.cpp
-    modules/combat/src/strike.cpp
-    modules/combat/src/heal.cpp
-    modules/combat/src/contact.cpp
-    modules/combat/src/hit_window.cpp)
-gametools_module(Action modules/action/src/action.cpp)
+endforeach()
 
 # 只让实现文件使用受检运算，不让使用者依赖第三方头文件。
 foreach(name Crafting Attributes Economy Loot)
