@@ -1,5 +1,7 @@
 #include <gametools/building/replacement.hpp>
 #include "socket_rules.hpp"
+#include <algorithm>
+#include <iterator>
 #include <map>
 #include <set>
 
@@ -10,9 +12,10 @@ using Status = ChangeStatus;
 using Endpoints = std::map<SocketKey, Socket>;
 using Edges = std::map<std::uint64_t, IncidentJoint>;
 
-bool valid_part(const PlacedPart& part, Endpoints& endpoints, bool fresh) {
-    if (part.slots.empty() || std::set<SlotId>(part.slots.begin(), part.slots.end()).size() != part.slots.size())
-        return false;
+bool valid_part(const PlacedPart& part, Endpoints& endpoints, std::vector<SlotId>& slots, bool fresh) {
+    slots.assign(part.slots.begin(), part.slots.end());
+    std::ranges::sort(slots);
+    if (slots.empty() || std::ranges::adjacent_find(slots) != slots.end()) return false;
     for (const auto& socket : part.sockets) {
         if (socket.key.instance != part.instance || !detail::valid_socket(socket) ||
             (fresh && socket.used != 0) || !endpoints.emplace(socket.key, socket).second)
@@ -23,7 +26,7 @@ bool valid_part(const PlacedPart& part, Endpoints& endpoints, bool fresh) {
 
 // 只在副本里释放关联边。旧件端点必须全部归零，邻件可以还连着其他构件。
 Status detach(const PartSnapshot& current, Endpoints& local, Endpoints& neighbors, Edges& edges, PartChange& change) {
-    if (!valid_part(current.part, local, false)) return Status::InvalidInput;
+    if (!valid_part(current.part, local, change.released, false)) return Status::InvalidInput;
     for (const auto& socket : current.neighbors) {
         if (socket.key.instance == current.part.instance || !detail::valid_socket(socket) ||
             !neighbors.emplace(socket.key, socket).second) return Status::InvalidInput;
@@ -61,8 +64,6 @@ PartChange plan_removal(const PartSnapshot& current) {
     Endpoints local, neighbors;
     Edges edges;
     if (const auto status = detach(current, local, neighbors, edges, change); status != Status::Success) return {status};
-    change.released.assign(current.part.slots.begin(), current.part.slots.end());
-    std::ranges::sort(change.released);
     return change;
 }
 
@@ -71,9 +72,10 @@ PartChange plan_replacement(const PartSnapshot& current, const PlacedPart& next,
     PartChange change{Status::Success};
     Endpoints fresh, local, neighbors;
     Edges edges;
+    std::vector<SlotId> requested;
     std::vector<SlotId> taken(occupied.begin(), occupied.end());
     std::ranges::sort(taken);
-    if (current.part.instance == next.instance || !valid_part(next, fresh, true) ||
+    if (current.part.instance == next.instance || !valid_part(next, fresh, requested, true) ||
         std::ranges::adjacent_find(taken) != taken.end()) return {Status::InvalidInput};
     for (const auto& neighbor : current.neighbors)
         if (neighbor.key.instance == next.instance) return {Status::InvalidInput};
@@ -92,16 +94,13 @@ PartChange plan_replacement(const PartSnapshot& current, const PlacedPart& next,
         if (!edges.contains(id) || !fresh.contains(entry.new_local)) return {Status::MissingReference};
         if (!pairs.emplace(entry.new_local, edges.at(id).neighbor).second) return {Status::InvalidInput};
     }
-    std::set<SlotId> old(current.part.slots.begin(), current.part.slots.end());
-    if (!std::ranges::includes(taken, old)) return {Status::IncompleteData};
+    // 拆除计划已收集有序旧槽。改建时只检查新增槽的占位，共有槽不释放。
+    if (!std::ranges::includes(taken, change.released)) return {Status::IncompleteData};
     if (current.cut) return {Status::CutPart};
-    for (auto slot : next.slots) {
-        if (old.erase(slot)) continue;
+    std::ranges::set_difference(requested, change.released, std::back_inserter(change.added));
+    for (auto slot : change.added)
         if (std::ranges::binary_search(taken, slot)) return {Status::Occupied};
-        change.added.push_back(slot);
-    }
-    change.released.assign(old.begin(), old.end());
-    std::ranges::sort(change.added);
+    std::erase_if(change.released, [&](SlotId slot) { return std::ranges::binary_search(requested, slot); });
     for (const auto& [id, joint] : edges) {
         const auto it = by_old.find(id);
         if (it == by_old.end()) {

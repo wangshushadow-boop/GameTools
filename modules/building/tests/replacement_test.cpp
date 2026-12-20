@@ -44,6 +44,19 @@ int main() {
           removed.recheck_neighbors == result.recheck_neighbors &&
           removed.removed_joints == result.removed_joints, __LINE__);
 
+    // 乱序输入使用相同的共有槽。改建只输出有序集合差，拆除释放全部旧槽。
+    const SlotId many_old[]{max_id, 5, 0, 2}, many_new[]{7, 2, 0, 3}, used_slots[]{5, 2, max_id, 0};
+    auto wide = current;
+    wide.part.slots = many_old;
+    auto changed = result;
+    changed.released = {5, max_id};
+    changed.added = {3, 7};
+    check(plan_replacement(wide, {max_id, many_new, sockets}, remap, used_slots) == changed, __LINE__);
+    check(plan_removal(wide).released == std::vector<SlotId>{0, 2, 5, max_id}, __LINE__);
+    changed.released.clear();
+    changed.added.clear();
+    check(plan_replacement(wide, {max_id, used_slots, sockets}, remap, used_slots) == changed, __LINE__);
+
     const auto reject = [&](std::span<const JointRemap> mapping, std::span<const SlotId> used,
                             Status status, int line) {
         const auto original = sockets;
@@ -52,6 +65,18 @@ int main() {
               edges == links && neighbors == before && sockets == original, line);
     };
     const SlotId blocked[]{1, 2, 3}, incomplete[]{2};
+    // 重复槽属于输入格式错误，应优先于关联边引用缺失。
+    const SlotId duplicate[]{2, 1, 2};
+    current.neighbors = std::span(neighbors).first(1);
+    current.part.slots = duplicate;
+    reject(remap, taken, Status::InvalidInput, __LINE__);
+    check(plan_removal(current) == PartChange{Status::InvalidInput}, __LINE__);
+    current.part.slots = old_slots;
+    reject(remap, taken, Status::MissingReference, __LINE__);
+    current.neighbors = neighbors;
+    next.slots = duplicate;
+    reject(remap, taken, Status::InvalidInput, __LINE__);
+    next.slots = new_slots;
     for (auto use : {SocketUse::Decoration, SocketUse::Attachment}) {
         sockets[0].use = use;
         reject(remap, taken, Status::Incompatible, __LINE__);
@@ -65,6 +90,8 @@ int main() {
     reject(remap, incomplete, Status::IncompleteData, __LINE__);
     current.cut = true;
     reject(remap, taken, Status::CutPart, __LINE__);
+    reject(remap, blocked, Status::CutPart, __LINE__);
+    reject(remap, incomplete, Status::IncompleteData, __LINE__);
     check(plan_removal(current) == removed, __LINE__);
     current.cut = false;
     current.joints = std::span(edges).first(1);
@@ -77,6 +104,8 @@ int main() {
     const auto optional = plan_replacement(current, next, first, taken);
     check(optional.status == Status::Success && optional.added_joints.size() == 1, __LINE__);
     sockets[0].capacity = 1;
+    // 第一条边能重接，最后一条才超过容量。失败时连已计算的槽位差也必须丢弃。
+    check(plan_replacement(current, next, first, taken) == optional, __LINE__);
     reject(remap, taken, Status::Capacity, __LINE__);
     sockets[0].type = 2;
     reject(remap, taken, Status::Incompatible, __LINE__);

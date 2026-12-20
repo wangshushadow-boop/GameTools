@@ -45,6 +45,26 @@ int main() {
     if (result.status != RecipeStatus::Success || lines[0] != RecipeLine{INT32_MAX, INT32_MAX, 0} ||
         lines[1] != lines[0] || lines[2] != RecipeLine{} || lines[3] != guard) return 8;
     const Ingredient split[]{{0, INT32_MAX / 2}, {0, 1}};
-    if (plan_recipe(need, split, 2, available, lines).status != RecipeStatus::Overflow) return 9;
+    const auto previous = lines;
+    if (plan_recipe(need, split, 2, available, lines).status != RecipeStatus::Overflow || lines != previous) return 9;
+
+    // 两批合计超限，分开统计后索引 2 恰好达到每批上限。产出不能抵扣缺料。
+    constexpr auto limit = INT32_MAX / 2;
+    const Ingredient large[]{{2, limit - 1}, {0, 2}, {2, 1}};
+    const Counts stock{3, 0, 2 * limit - 2};
+    result = plan_recipe(large, large, 2, stock, lines);
+    if (result.status != RecipeStatus::InsufficientMaterials || result.required_size != stock.size() ||
+        lines != Lines{{{4, 4, 1}, {}, {2 * limit, 2 * limit, 2}, guard}}) return 10;
+    result = plan_recipe(large, large, 2, Counts{4, 0, 2 * limit}, lines);
+    if (result.status != RecipeStatus::Success ||
+        lines != Lines{{{4, 4, 0}, {}, {2 * limit, 2 * limit, 0}, guard}}) return 11;
+
+    // 总量超限触发复核后，最后一行才让单个索引超限。两侧失败都保留全部输出。
+    const Ingredient over[]{{2, limit - 1}, {0, 2}, {2, 2}};
+    const auto prior = lines;
+    result = plan_recipe(over, outputs, 2, stock, lines);
+    if (result.status != RecipeStatus::Overflow || result.required_size != stock.size() || lines != prior) return 12;
+    result = plan_recipe(inputs, over, 2, stock, lines);
+    if (result.status != RecipeStatus::Overflow || result.required_size != stock.size() || lines != prior) return 13;
     return 0;
 }

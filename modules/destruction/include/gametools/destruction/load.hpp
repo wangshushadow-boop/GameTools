@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <gametools/destruction/stability.hpp>
 
 namespace gametools::destruction {

@@ -69,7 +69,8 @@ string(SHA256 cache_id "${cache_key}")
 string(SUBSTRING "${cache_id}" 0 12 cache_id)
 
 set(root "${CMAKE_CURRENT_LIST_DIR}")
-set(build_dir "${root}/build/${platform}${subset}/${cache_id}/${CONFIG}")
+# 模块开关已包含在缓存键内。Windows 的 MSBuild 跟踪文件路径会超长，缓存无需再拼接整份模块名。
+set(build_dir "${root}/build/${platform}/${cache_id}/${CONFIG}")
 set(prefix "${root}/out/${platform}${subset}/${CONFIG}")
 
 execute_process(

@@ -1,4 +1,5 @@
 #include <gametools/voxel/edit.hpp>
+#include <gametools/voxel/cell_damage.hpp>
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -77,6 +78,14 @@ int main() {
     const std::vector<CellChange> sorted{{{-1, 0, 0}, 0, 3}, {{0, -1, -1}, 0, 4}, {{0, 1, 0}, 0, 2}};
     check(filled.status == S::Success && filled.changes == sorted, __LINE__);
     check(volume[11] == 2 && volume[8] == 3 && volume[1] == 4 && std::ranges::count(volume, 0) == 9, __LINE__);
+    // 用命中查询读回这三格，伤痕所在的下标 8 也应指向编辑写入的材料。
+    const MaterialDurability rules[]{{2, 20}, {3, 30}, {4, 40}};
+    const CellScar scars[]{{{-1, 0, 0}, 3, 15}};
+    const Coord hits[]{{0, 1, 0}, {-1, 0, 0}, {0, -1, -1}};
+    const auto before_hits = volume;
+    const auto targets = collect_cell_targets({box, volume, rules, scars, RegionCoverage::Complete}, hits);
+    check(targets == CellTargets{CellDamageStatus::Success, {{{-1, 0, 0}, 3, 15, 30},
+          {{0, -1, -1}, 4, 40, 40}, {{0, 1, 0}, 2, 20, 20}}} && volume == before_hits, __LINE__);
 
     // 同格冲突要先于同值过滤。前面的合法写入不能部分生效。
     const Region pair{{0, 0, 0}, {2, 1, 1}};

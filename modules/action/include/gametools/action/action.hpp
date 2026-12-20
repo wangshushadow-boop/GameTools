@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <cstdint>
 #include <span>
 
@@ -105,6 +105,10 @@ struct InputResult {
 // 保存与恢复使用等长的不重叠数组。恢复前校验所有组及当前互斥配置。
 [[nodiscard]] Status capture(std::span<const Slot> slots, std::span<Slot> snapshot) noexcept;
 [[nodiscard]] Status restore(std::span<Slot> slots, std::span<const Slot> snapshot) noexcept;
+
+// 调用方保证 point 来自同一角色、同组、同一动作实例。Timeline 不记录角色和组号。
+// 校验时间线合法性，要求 id、serial、priority、duration_ms、granted 相同，elapsed_ms 不大于当前进度。
+// 成功只写目标组的 elapsed_ms，保留当前输入缓存。拒绝时所有槽不变。
 [[nodiscard]] Status rewind(std::span<Slot> slots, std::uint32_t group, const Timeline& point) noexcept;
 
 } // namespace gametools::action

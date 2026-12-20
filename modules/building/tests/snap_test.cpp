@@ -53,12 +53,24 @@ int main() {
     wall[0].position[1] = 1;
     base[0].position[1] = std::numeric_limits<std::int64_t>::min();
     check(generate_poses(forward, base) == PoseResult{SocketStatus::CoordinateOverflow}, __LINE__);
-    targets[0].position[0] = std::numeric_limits<std::int64_t>::min();
-    targets[0].type = 1; // 匹配点可达，但另一端平移后应一并检查。
-    targets[1].position[0] = std::numeric_limits<std::int64_t>::max();
-    const auto snapshot = targets;
-    check(generate_poses(shape, targets) == PoseResult{SocketStatus::CoordinateOverflow} &&
-          snapshot == targets, __LINE__);
+
+    // 仅一个目标与一个偏移匹配。原点恰好可表示，只有另一端平移后越界。
+    const auto check_edge = [&](std::int64_t position, int inward, std::uint32_t type) {
+        std::array<Socket, 1> target{{{{50, 0}, {position, 0, 0}, type, 2}}};
+        const auto original = target;
+        const auto input = offsets;
+        check(generate_poses(shape, target) == PoseResult{SocketStatus::CoordinateOverflow} &&
+              target == original && offsets == input, __LINE__);
+        // 向内移动一格，另一端恰在边界，原点落在目标之前的位置。
+        target[0].position[0] += inward;
+        const SnapPose expected{3, 0, {position, 0, 0}, {{{30, type}, {50, 0}, SocketUse::Structural}}};
+        check(generate_poses(shape, target) == PoseResult{SocketStatus::Success, {expected}}, __LINE__);
+    };
+    for (int order = 0; order < 2; ++order) {
+        check_edge(std::numeric_limits<std::int64_t>::max() - 1, -1, 1);
+        check_edge(std::numeric_limits<std::int64_t>::min() + 1, 1, 2);
+        std::ranges::reverse(offsets);
+    }
     offsets[0].key = offsets[1].key;
     check(generate_poses(shape, targets) == PoseResult{SocketStatus::InvalidInput}, __LINE__);
     return failures != 0;

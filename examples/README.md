@@ -96,7 +96,7 @@ $preview = "./build/combat-demo/Release/combat_preview.exe"
 在 Windows 仓库根目录可仅启用这两个模块。Linux 将 `Win64` 换成 `Linux`。
 
 ```sh
-cmake -DGAMETOOLS_BUILD_INVENTORY=OFF -DGAMETOOLS_BUILD_MATH=OFF -DGAMETOOLS_BUILD_VOXEL=OFF -P build.cmake
+cmake "-DONLY=Destruction,Building" -P build.cmake
 cmake -S examples -B build/example-bridge -DCMAKE_BUILD_TYPE=Release "-DGameTools_DIR=$PWD/out/Win64/destruction-building-only/Release/lib/cmake/GameTools"
 cmake --build build/example-bridge --config Release
 ctest --test-dir build/example-bridge -C Release -R "^build_bridge$" --output-on-failure --no-tests=error
@@ -130,7 +130,7 @@ ctest --test-dir build/example-bridge -C Release -R "^build_bridge$" --output-on
 仓库内的 `aggregate.cut_wall` 链接聚合库，安装示例 `cut_wall` 链接两个模块库。缺少任一依赖时，两处均跳过。Windows 下可单独验证这两个模块，Linux 将 `Win64` 换成 `Linux`。
 
 ```sh
-cmake -DGAMETOOLS_BUILD_INVENTORY=OFF -DGAMETOOLS_BUILD_MATH=OFF -DGAMETOOLS_BUILD_BUILDING=OFF -P build.cmake
+cmake "-DONLY=Destruction,Voxel" -P build.cmake
 cmake -S examples -B build/example-wall -DCMAKE_BUILD_TYPE=Release "-DGameTools_DIR=$PWD/out/Win64/destruction-voxel-only/Release/lib/cmake/GameTools"
 cmake --build build/example-wall --config Release
 ctest --test-dir build/example-wall -C Release -R "^cut_wall$" --output-on-failure --no-tests=error

@@ -30,20 +30,13 @@ CellTargets collect_cell_targets(CellDamageView view, std::span<const Coord> cel
         return {Status::IncompleteData};
     const auto last = detail::last_cell(view.region);
     if (!last) return {Status::CoordinateOverflow};
-    const auto& origin = view.region.origin;
-    const auto outside = [&](const Coord& cell) {
-        for (std::size_t i = 0; i < cell.size(); ++i)
-            if (cell[i] < origin[i] || cell[i] > (*last)[i]) return true;
-        return false;
-    };
-    if (std::ranges::any_of(cells, outside) || std::ranges::any_of(scars, outside, &CellScar::cell))
+    const auto inside = [&](const Coord& cell) { return detail::contains_cell(view.region, *last, cell); };
+    if (!std::ranges::all_of(cells, inside) || !std::ranges::all_of(scars, inside, &CellScar::cell))
         return {Status::OutOfBounds};
 
     // 仅查询受击格与现存伤痕，不扫描未受击的完整材料数组。
     const auto material_at = [&](const Coord& cell) {
-        const auto index = (static_cast<std::size_t>(cell[2] - origin[2]) * view.region.extent[1]
-                           + (cell[1] - origin[1])) * view.region.extent[0] + (cell[0] - origin[0]);
-        return view.materials[index];
+        return view.materials[detail::cell_index(view.region, cell)];
     };
     const auto maximum = [&](MaterialId id) {
         const auto it = std::ranges::lower_bound(rules, id, {}, &MaterialDurability::material);
