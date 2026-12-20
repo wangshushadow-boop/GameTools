@@ -1,6 +1,6 @@
 # GameTools 与 GalaxyHaven 框架优化 · 多 Agent 临时任务书
 
-**状态　B4 已通过 Editor 快速验收，C2 已落锁，C3 独立 Server 构建暂停**　2026-12-20 更新。第 2 节保留编制时的基线，第 3–7 节保留派工与验收方案。实际结果和限制见[签收表与实施记录](#handoff)。
+**状态　B4、B5 已通过 Editor 快速验收，C2 已落锁，C3 独立 Server 构建暂停**　2026-12-20 更新。第 2 节保留编制时的基线，第 3–7 节保留派工与验收方案。实际结果和限制见[签收表与实施记录](#handoff)。
 
 [直接派工](#dispatch) · [基线](#baseline) · [分工与合并](#ownership) · [A 业务拆分](#services) · [B 配置驱动](#content) · [C 依赖锁](#lock) · [验收](#verify) · [交付](#handoff)
 
@@ -349,7 +349,16 @@ python3.14 Tests/verify_journey.py JourneyIsolation TransactionReplay Catalog --
 | C3 | 独立 Server 暂停 | B4 前的干净副本已通过工具、Editor、Game、Client 锁定构建。独立 Server 在 527/1103 处按要求停止，四目标验收仍待完成 |
 | M1–M3 | 开发模式通过 | 共享接线完成，最终版本的专服和两端回归证据齐全，无新增未解释失败 |
 | B4 | Editor 增量编译与一服双端快速验收通过 | 新增同类剑和头盔，验证换装、非法槽位、迟到输入和旧攻击快照 |
-| B5–B7 | 后续批次 | 技能与效果、任务与怪物掉落、建筑与生产设施尚未迁移 |
+| B5 | Editor 增量编译与一服双端快速验收通过 | 通过配置新增两条疾步类技能，验证独立授权和冷却、资源不足、打断、重复学习与请求重放 |
+| B6–B7 | 后续批次 | 任务与怪物掉落、建筑与生产设施尚未迁移 |
+
+### B5 实施记录
+
+- GalaxyHaven 从 `22bc4e7` 更新到 `087a3f3`。专服装载技能和效果，按编号解析学习费用、体力消耗、冷却、时长和速度，发布生效值与版本。技能学习状态只同步给本人。普通配置保留疾步 3001 和 **L** 快捷键，同类技能可从 **J** 面板学习和施放。仅复用已有的疾步、体力消耗和冷却行为，见[配置示例](../GalaxyHaven/README.md#增加同类技能和效果)。
+- 使用当前 UE 5.9 工作树，只增量编译 Win64 Development 的 `GalaxyHavenEditor`。GameTools 开发工作树 `c0e05b9` 相对锁定提交 `aa47647` 只有计划文档变更，构建前后静态库内容相同。工程检查 16 项、调参引用 317 项、GameTools CTest 68 项和游戏侧 CTest 5 项通过。未编译独立 Server，未跑全量回归。
+- 执行 `python3.14 Tests/verify_journey.py --quick SkillServer SkillVariant QuestTradeSkill MeleeCancel --port 8694`，首轮约 98 秒，退出码 1。专服 `Skills.Catalog`、`Server.JourneyRoutes`、`Server.TrainingFight` 和后两组双端场景通过。变体用例误把到期后保留的权威帧判作再次施放。改为核对动作实例和当前动作，仅增量编译该用例后执行 `python3.14 Tests/verify_journey.py --quick SkillVariant --port 8694`，约 25 秒，退出码 0。
+- 变体配置仅在测试专服启用。两端收到版本 `78062287`。操作端卖出金属获得 20 星币，学习轻步 3091 和过载步 3092 后剩 11。过载步要求 101 点体力，被拒绝且未启动冷却。轻步只扣 15 点体力，学习和施放的同号重放没有重复结算。观察端看到了位移，个人余额仍为 0。伪造编号、同号换技能、旧目录和旧生命序号均被拒绝，打断不会返还已扣消耗或清除冷却。
+- 两组默认配置回归版本为 `1525872124`。三组一服双端的星球种子均为 70435876，地形和网格 CRC 均为 `2d8891fe`。本机 [验收摘要](../GalaxyHaven/Saved/Logs/b5-evidence.json) 记录各进程的日志路径和结果。同目录保留 `b5-editor-01.log` 至 `b5-editor-03.log`、`b5-quick-01.log`、`b5-quick-02.log`、`b5-layout.log`、`b5-debug-catalog.log` 和 `b5-tools.log`。
 
 ### B4 实施记录
 
