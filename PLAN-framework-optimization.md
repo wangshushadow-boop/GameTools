@@ -1,6 +1,6 @@
 # GameTools 与 GalaxyHaven 框架优化 · 多 Agent 临时任务书
 
-**状态　第一阶段本地验收通过，C2–C3 待发布**　2026-12-20 更新。第 2 节保留编制时的基线，第 3–7 节保留派工与验收方案。实际结果和限制见[签收表与实施记录](#handoff)。
+**状态　B4 已通过 Editor 快速验收，C2 已落锁，C3 独立 Server 构建暂停**　2026-12-20 更新。第 2 节保留编制时的基线，第 3–7 节保留派工与验收方案。实际结果和限制见[签收表与实施记录](#handoff)。
 
 [直接派工](#dispatch) · [基线](#baseline) · [分工与合并](#ownership) · [A 业务拆分](#services) · [B 配置驱动](#content) · [C 依赖锁](#lock) · [验收](#verify) · [交付](#handoff)
 
@@ -345,9 +345,19 @@ python3.14 Tests/verify_journey.py JourneyIsolation TransactionReplay Catalog --
 | A1–A4 | 功能通过，耗时未测 | 路由覆盖全部操作，交错、取消、资产原子提交和重放回归通过 |
 | B1–B3 | 已通过 | 原六项等价，只改配置新增两项，默认服、调试服、晚加入和异常输入通过 |
 | C1 | 已通过 | 旧版本缺口可以复现，新增检查能拦截，候选安装包编译链接通过 |
-| C2–C3 | 待发布及远端锁定验证 | 远端可取得锁定提交，干净副本完成工具及所有 UE 目标锁定构建 |
+| C2 | 已发布并落锁 | GameTools 远端 `codex/framework-rules` 可取得 `aa47647`，GalaxyHaven 的 `25cb77d` 已更新锁 |
+| C3 | 独立 Server 暂停 | B4 前的干净副本已通过工具、Editor、Game、Client 锁定构建。独立 Server 在 527/1103 处按要求停止，四目标验收仍待完成 |
 | M1–M3 | 开发模式通过 | 共享接线完成，最终版本的专服和两端回归证据齐全，无新增未解释失败 |
-| B4–B7 | 后续批次 | 逐卡记录实际迁移范围，不计入首批已完成项 |
+| B4 | Editor 增量编译与一服双端快速验收通过 | 新增同类剑和头盔，验证换装、非法槽位、迟到输入和旧攻击快照 |
+| B5–B7 | 后续批次 | 技能与效果、任务与怪物掉落、建筑与生产设施尚未迁移 |
+
+### B4 实施记录
+
+- 在 GalaxyHaven `dd8cb4c` 基础上完成 `22bc4e7`。保留原有 23 个物品编号，分离物品和槽位、攻击配置、外观资源。新增编号 128–191 可复用剑的挥砍行为或七种非背包穿戴槽位。扩容规则和新动作类型仍需代码。配置文件需三端一致，修改后重启，见[配置示例](../GalaxyHaven/README.md#增加同类武器和穿戴装备)。
+- 复用当前工作树的 UE 5.9 和 GameTools 安装产物。仅增量构建 Win64 Development 的 `GalaxyHavenEditor`，UBA 67 步用时 63.22 秒。工程检查 16 项、GameTools 68 项及游戏侧 CTest 5 项全部通过。未构建独立 Server，也未运行全量回归。
+- 执行 `python3.14 Tests/verify_journey.py --quick ItemServer ItemVariant WeaponArt Hotbar CraftAndWear --port 8684`，退出码 0，用时约 145 秒。专服两项自动化和四组一服双端均通过。各场三端种子 70435876，地形和网格 CRC 均为 `2d8891fe`。
+- 测试配置额外发放练习长剑 128 和练习头盔 129。错槽操作后仍以原版本完成同槽替换。专服确认 128 → 40 → 128，两端确认变体首击窗口 110–165 毫秒。旧按压松键不取消新按压，旧剑的迟到请求被拒绝，同帧换回也不会恢复旧攻击。常规配置不发放测试变体。
+- 本机日志在 GalaxyHaven 的 `Saved/Logs/`，见 `b4-editor-02.log`、`b4-quick-01.log`、`b4-evidence.json`、`b4-layout.log` 和 `b4-tools.log`。
 
 ### 首批实施记录
 
