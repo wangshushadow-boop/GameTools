@@ -1,6 +1,6 @@
 # GameTools 与 GalaxyHaven 框架优化 · 多 Agent 临时任务书
 
-**状态　B4–B6 已通过 Editor 快速验收，C2 已落锁，C3 独立 Server 构建暂停**　2026-12-20 更新。第 2 节保留编制时的基线，第 3–7 节保留派工与验收方案。实际结果和限制见[签收表与实施记录](#handoff)。
+**状态　B4–B7 已通过 Editor 快速验收，C2 已落锁，C3 独立 Server 构建暂停**　2026-12-20 更新。第 2 节保留编制时的基线，第 3–7 节保留派工与验收方案。实际结果和限制见[签收表与实施记录](#handoff)。
 
 [直接派工](#dispatch) · [基线](#baseline) · [分工与合并](#ownership) · [A 业务拆分](#services) · [B 配置驱动](#content) · [C 依赖锁](#lock) · [验收](#verify) · [交付](#handoff)
 
@@ -351,7 +351,16 @@ python3.14 Tests/verify_journey.py JourneyIsolation TransactionReplay Catalog --
 | B4 | Editor 增量编译与一服双端快速验收通过 | 新增同类剑和头盔，验证换装、非法槽位、迟到输入和旧攻击快照 |
 | B5 | Editor 增量编译与一服双端快速验收通过 | 通过配置新增两条疾步类技能，验证独立授权和冷却、资源不足、打断、重复学习与请求重放 |
 | B6 | Editor 增量编译与一服双端快速验收通过 | 按编号关联委托、训练兽和掉落，验证协作、重复击败、满包重领与旧单奖励 |
-| B7 | 后续批次 | 建筑、生产设施尚未迁移 |
+| B7 | Editor 增量编译与一服双端快速验收通过 | 石墙加固与地基设施按配置报价。核对两人竞建、砖坊专用工单、失厂退款、补建和晚加入 |
+
+### B7 实施记录
+
+- GalaxyHaven 从 `afcc4cb` 更新到 `a7afc48`。三个 Agent 分别处理墙体、生产规则和面板及客户端测试，主 Agent 合并目录复制、工单快照、服务端校验与联机脚本。默认石墙 9001 和锯木厂 8001 沿用原有费用。普通服保留原有玩法，新增样例由验收专服追加，见[配置示例](../GalaxyHaven/README.md#增加墙体用料和生产设施)。
+- 墙体变体只改加固用料，几何、支撑、碰撞和蓝图复建规则不变。两端收到目录版本 `497179731`。同墙争建 9091 时胜方石材从 2048 降至 2045，砖块从 2048 降至 2046，另一端库存不变。默认墙和变体均通过库存版本与支撑检查，变体另测伪造编号、过期报价和同号换配方。
+- 每单按已有八种材料索引记录实际投入、单种产出、耗时和设施编号。开工使用扣料后的容量，调低上限时保护未结工单，领取与退款再按实际库存整单入包。专服验证多材料退款失败不部分入账、恢复容量后可重领。砖坊目录版本 `61835808`，营地拒绝 2097，建造 8091 扣 2 木材，开工扣 1 木材和 1 金属，2 秒后领 2 砖块。重复领取无收益，晚加入者只见公开设施与保护状态。默认锯木厂两条拆厂补建路径分别退 2 木材、发 1 木板。
+- 使用当前相邻 GameTools `55708c0`，与锁定提交 `aa47647` 仅相差计划文档。`python3.14 Scripts/workspace.py build tools` 通过 68 项库测试和 5 项游戏侧测试，库文件哈希不变。`Tests/check_layout.py` 通过 16 项，`Tests/check_debug_catalog.py` 核对 317 项。仅增量构建 `GalaxyHavenEditor Win64 Development`，60 个步骤通过。未编译独立 Server，未做全量回归。
+- 联机执行 `python3.14 Tests/verify_journey.py --quick FacilityServer WallVariant FacilityVariant WallReplace Mill BlueprintMill CatalogLateJoin Catalog CatalogReject ProductionPose --max-fps 60 --port 8714`。`BlueprintMill` 自动包含 `BlueprintMillReady`。首轮退出码为 1，只有 `CatalogLateJoin` 失败。原用例上限 2 低于默认掉落量 3，且开工前已无足够产物空间。将上限设为 3，第二单开工后交易买入 1 木板，确认满包时不丢单，扩至 4 后一次领齐。调整仅涉及该场景与验收脚本，Editor 增量 4 步通过，单独重跑 `python3.14 Tests/verify_journey.py --quick CatalogLateJoin --max-fps 60 --port 8714` 退出码为 0。
+- 最终 7 项专服自动化和 10 组一服双端通过，种子 70435876，地形与网格 CRC 均为 `2d8891fe`。本机[验收摘要](../GalaxyHaven/Saved/Logs/b7-evidence.json)含 31 份进程日志路径、结算记录与结果，同目录 `b7-quick-01.log`、`b7-quick-02.log`、`b7-editor-01.log`、`b7-editor-02.log`、`b7-tools.log`、`b7-layout.log` 和 `b7-debug-catalog.log` 保留本轮输出。
 
 ### B6 实施记录
 
