@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <gametools/destruction/load.hpp>
 
 namespace gametools::destruction {

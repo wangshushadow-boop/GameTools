@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <gametools/building/placement.hpp>
 #include <gametools/building/socket.hpp>
 

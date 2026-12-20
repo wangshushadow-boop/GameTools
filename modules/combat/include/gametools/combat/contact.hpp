@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <gametools/combat/strike.hpp>
 
 namespace gametools::combat {

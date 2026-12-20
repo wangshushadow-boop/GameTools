@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <gametools/combat/damage.hpp>
 #include <cstddef>
 #include <cstdint>

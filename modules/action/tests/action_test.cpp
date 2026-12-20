@@ -122,6 +122,39 @@ bool inputs() {
     return true;
 }
 
+bool single_group_rewind() {
+    Groups groups{}, saved{};
+    CHECK(exclude(groups, 1, 2) == Status::Success);
+    CHECK(start(groups, {7, 0, 1, 100}, 0).accepted());
+    CHECK(start(groups, {7, 1, 1, 100}, 0).accepted());
+    CHECK(offer(groups, 1, queued, 0) == Status::Success);
+    CHECK(capture(groups, saved) == Status::Success);
+    // 两组独立计序，时间线可能完全相同。调用方按目标组取回退点。
+    CHECK(saved[0].active == saved[1].active);
+    const auto point = saved[1].active;
+    CHECK(advance(groups, 0, 20) == Status::Advanced);
+    CHECK(advance(groups, 1, 50) == Status::Advanced);
+    CHECK(take(groups, 1, 50).input == queued);
+    auto expected = groups;
+    auto bad = point;
+    ++bad.id;
+    CHECK(rewind(groups, 1, bad) == Status::Mismatch && groups == expected);
+    bad = point;
+    ++bad.priority;
+    CHECK(rewind(groups, 1, bad) == Status::Mismatch && groups == expected);
+    bad = point;
+    bad.granted = armored;
+    CHECK(rewind(groups, 1, bad) == Status::Mismatch && groups == expected);
+    bad = point;
+    bad.elapsed_ms = -1;
+    CHECK(rewind(groups, 1, bad) == Status::InvalidInput && groups == expected);
+
+    expected[1].active.elapsed_ms = point.elapsed_ms;
+    CHECK(rewind(groups, 1, point) == Status::Success && groups == expected);
+    CHECK(peek(groups, 1, 50).status == Status::Empty);
+    return true;
+}
+
 bool snapshots() {
     Groups groups{}, saved{};
     CHECK(exclude(groups, 0, 1) == Status::Success);
@@ -187,5 +220,5 @@ bool limits() {
 } // namespace
 
 int main() {
-    return admission() && interruption() && inputs() && snapshots() && limits() ? 0 : 1;
+    return admission() && interruption() && inputs() && single_group_rewind() && snapshots() && limits() ? 0 : 1;
 }

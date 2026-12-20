@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <gametools/voxel/edit.hpp>
 #include <cstddef>
 #include <optional>

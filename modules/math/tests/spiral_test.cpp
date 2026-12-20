@@ -22,7 +22,23 @@ int main() {
         check(p && std::abs(p->x) < 1e-12 && std::abs(p->y - sign * 2) < 1e-12, __LINE__);
     }
     using Limits = std::numeric_limits<double>;
-    check(logarithmic_spiral_at_radius(1e200, 1e-200, 1).has_value(), __LINE__);
+    const auto check_point = [&](double r, double r0, double growth, double angle, int line) {
+        const auto p = logarithmic_spiral_at_radius(r, r0, growth);
+        check(p && std::abs(p->x / r - std::cos(angle)) < 1e-12 &&
+              std::abs(p->y / r - std::sin(angle)) < 1e-12 &&
+              std::abs(std::hypot(p->x, p->y) / r - 1) < 1e-12, line);
+    };
+    // 相邻半径之比恰为 1 + ε，ln(1 + ε) / ε 与 1 相差不足一个 ε。
+    const double next = std::nextafter(1024., 2048.);
+    for (double sign : {-1.0, 1.0}) {
+        const double growth = sign * Limits::epsilon();
+        check_point(next, 1024., growth, sign, __LINE__);
+        check_point(1024., next, growth, -sign, __LINE__);
+        check_point(next, next, growth, 0, __LINE__);
+        check_point(std::nextafter(0x1p-1000, 1.), 0x1p-1000, growth, sign, __LINE__);
+        check_point(1e200, 1e-200, sign, sign * 400 * std::log(10.), __LINE__);
+        check_point(1e-200, 1e200, sign, -sign * 400 * std::log(10.), __LINE__);
+    }
     check(!logarithmic_spiral_at_radius(100, 1, Limits::min()), __LINE__);
     for (double bad : {0.0, -1.0, Limits::infinity(), Limits::quiet_NaN()}) {
         check(!logarithmic_spiral_at_radius(bad, 1, 1), __LINE__);

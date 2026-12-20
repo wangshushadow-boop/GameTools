@@ -26,6 +26,20 @@ int main() {
     check(snapshot == CellTargets{S::Success, {{wood,1,10,20}, {stone,2,24,30}, {iron,3,max,max}}}, __LINE__);
     check(collect_cell_targets(view, {}) == CellTargets{S::Success}, __LINE__);
 
+    // 最大坐标可作闭区间末格。缺数据优先于越界，越界优先于缺材料定义。
+    constexpr auto high = std::numeric_limits<std::int64_t>::max();
+    const Coord edge_hits[]{{high, 0, 0}, {high - 2, 0, 0}};
+    const auto end = std::span{edge_hits}.first(1);
+    CellDamageView edge{{{high - 1, 0, 0}, {2, 1, 1}}, view.materials.first(2), rules, {}, C::Complete};
+    check(collect_cell_targets(edge, end) == CellTargets{S::Success, {{{high, 0, 0}, 2, 30, 30}}}, __LINE__);
+    edge.rules = {};
+    check(collect_cell_targets(edge, edge_hits) == CellTargets{S::OutOfBounds}, __LINE__);
+    const CellScar outside[]{{{high, 1, 0}, 2, 10}};
+    edge.scars = outside;
+    check(collect_cell_targets(edge, end) == CellTargets{S::OutOfBounds}, __LINE__);
+    edge.materials = edge.materials.first(1);
+    check(collect_cell_targets(edge, edge_hits) == CellTargets{S::IncompleteData}, __LINE__);
+
     const CellDamagePlan expected{S::Success, {{stone,2,18}}, {wood}, {{wood,0}}};
     std::vector<CellResolution> changes{{stone,2,24,18}, {wood,1,10,0}, {iron,3,max,max}};
     check(plan_cell_changes(view, changes) == expected, __LINE__);

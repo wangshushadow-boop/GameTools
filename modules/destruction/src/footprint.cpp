@@ -23,17 +23,24 @@ bool supports_load(std::span<const SupportPoint> points, SupportPoint load, doub
         bool left = false, right = false;
         for (const auto b : points) {
             if (a == b) continue;
-            const double dx = b.x - a.x, dy = b.y - a.y;
-            const double n = std::hypot(dx, dy);
+            double dx = b.x - a.x, dy = b.y - a.y;
+            double n = std::hypot(dx, dy);
             if (!std::isfinite(n) || n == 0) return false;
-            const double ux = dx / n, uy = dy / n;
-            // 先算行列式，避免斜线归一化后将精确共线点判到线外。
+            // 极端尺度下按 2 的幂缩放边，保留斜线共线性。两向量都不大时，
+            // 将边长提到 2^450 附近，避免最小的次正规偏差乘以不足 1 的系数后消失。
+            if (n < 0x1p-450 || n > 0x1p450 || length < 0x1p-450 || length > 0x1p450) {
+                const int target = n <= 0x1p450 && length <= 0x1p450 ? 450 : -1;
+                const int shift = target - std::ilogb(n);
+                dx = std::scalbn(dx, shift);
+                dy = std::scalbn(dy, shift);
+                n = std::hypot(dx, dy);
+            }
             const double area = x * dy - y * dx;
-            const double cross = std::isfinite(area) ? area / n : x * uy - y * ux;
-            left |= cross > 0;
-            right |= cross < 0;
-            const double along = -(x * ux + y * uy);
-            if (along >= 0 && along <= n && std::abs(cross) <= margin) return true;
+            left |= area > 0;
+            right |= area < 0;
+            // 两端分别判断投影方向，避免端外的微小偏移舍入到线段长度。
+            if (std::abs(area) <= margin * n && x * dx + y * dy <= 0 &&
+                (b.x - load.x) * dx + (b.y - load.y) * dy >= 0) return true;
         }
         // 经过载荷和某个支点的直线若能将所有支点留在同侧，载荷在凸包外或边界。
         // 边界由上面的线段检查覆盖，外点仍须检查剩余边的容差。

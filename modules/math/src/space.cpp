@@ -35,6 +35,8 @@ Vec3 cross(Vec3 a, Vec3 b) noexcept {
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 }
 
+constexpr double tiny_limit = std::numeric_limits<double>::min() / std::numeric_limits<double>::epsilon();
+
 // 快速浮点环境可能将次正规数当作零。用整数提取尾数，等比例放大 2^1022。
 double lift_tiny(double x) noexcept {
     const auto bits = std::bit_cast<std::uint64_t>(x);
@@ -44,6 +46,20 @@ double lift_tiny(double x) noexcept {
         return (bits >> 63) ? -scaled : scaled;
     }
     return x * 0x1p1022;
+}
+
+double log_radius_ratio(double r, double r0) noexcept {
+    // 相对差很小时，两个对数可能舍入为同一值。其余情况分开取对数，避免比值溢出。
+    const double scale = std::max(r, r0);
+    if (std::abs(r - r0) > scale * std::sqrt(std::numeric_limits<double>::epsilon())) {
+        return std::log(r) - std::log(r0);
+    }
+    // 相邻正规半径的差也可能是次正规数，计算相对差前等比例放大。
+    if (scale <= tiny_limit) {
+        r = lift_tiny(r);
+        r0 = lift_tiny(r0);
+    }
+    return std::log1p((r - r0) / r0);
 }
 
 template<std::size_t N>
@@ -56,7 +72,6 @@ bool normalize(double (&values)[N]) noexcept {
         scale = std::max(scale, std::abs(x));
     }
     // 同时处理次正规分量和相近的正规分量，保留它们之间的比例。
-    constexpr double tiny_limit = std::numeric_limits<double>::min() / std::numeric_limits<double>::epsilon();
     if (scale < tiny_limit) {
         scale = 0;
         for (double& x : values) {
@@ -88,8 +103,7 @@ std::optional<Vec2> logarithmic_spiral_at_radius(
         !is_finite(phase) || radius <= 0 || reference_radius <= 0 || growth == 0) {
         return std::nullopt;
     }
-    // 分别取对数，避免两个相差悬殊的半径直接相除时溢出。
-    const double angle = phase + (std::log(radius) - std::log(reference_radius)) / growth;
+    const double angle = phase + log_radius_ratio(radius, reference_radius) / growth;
     if (!is_finite(angle)) {
         return std::nullopt;
     }
