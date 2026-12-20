@@ -1,8 +1,8 @@
 # GameTools 与 GalaxyHaven 框架优化 · 多 Agent 临时任务书
 
-**状态　B4–B7 已通过 Editor 快速验收，C2 已落锁，C3 独立 Server 构建暂停**　2026-12-20 更新。第 2 节保留编制时的基线，第 3–7 节保留派工与验收方案。实际结果和限制见[签收表与实施记录](#handoff)。
+**状态　B1–B7 已迁移到 CSV 与 UE 原生 DataTable，B8 已通过 Editor 快速验收，C3 独立 Server 构建暂停**　2026-12-20 更新。旧卡片保留原实施路径，业务配置以 [B8](#csv) 和[签收记录](#handoff)为准。
 
-[直接派工](#dispatch) · [基线](#baseline) · [分工与合并](#ownership) · [A 业务拆分](#services) · [B 配置驱动](#content) · [C 依赖锁](#lock) · [验收](#verify) · [交付](#handoff)
+[直接派工](#dispatch) · [基线](#baseline) · [分工与合并](#ownership) · [A 业务拆分](#services) · [B 配置驱动](#content) · [B8 配置标准化](#csv) · [C 依赖锁](#lock) · [验收](#verify) · [交付](#handoff)
 
 | 要解决的问题 | 第一阶段完成时能观察到什么 | 主要改动位置 |
 |---|---|---|
@@ -23,6 +23,7 @@
 - **B 配置驱动**　“执行 B1–B3，迁移现有四种交易和两种配方。主 Agent 负责 M1、M2 的协议及服务端接入。用只改配置的新增商品和新增配方证明开发流程。A 未合入时由现有业务入口调用新规则，保留现有提交路径。”
 - **C 依赖修复**　“执行 C1–C3。核实远端可获取的候选提交，补充安装包消费和缺失头文件检查。只在发布条件成立后更新锁，并验证干净环境的 `--locked` 构建。保留普通开发模式，不动已有工作树。”
 - **扩展配置**　“基于已验收的 B1–B3，执行第 5 节指定的 B4、B5、B6 或 B7。先列出现有定义、消费点和联机用例，逐项迁移。用新增同类内容无需新增业务分支作为验收条件。”
+- **B8 配置标准化**　“按第 5 节 B8 分表迁移业务配置，保留 F10 和网络权限。M 负责批量导入、核对生成资产与一服双端验收。日常新增同类内容按[CSV 操作说明](../GalaxyHaven/README.md#csv-配置与-datatable-导入)执行。”
 
 <a id="baseline"></a>
 ## 2. M0 开工前复核
@@ -196,6 +197,22 @@ B3 通过后按下表独立派工。先复用现有内容做等价迁移，再�
 | B6 任务、怪物、掉落 | B3 后，Journey、Combat、Rewards。新物品引用等待 B4 | 将任务目标、奖励、怪物属性与掉落表通过稳定 ID 关联。新增同类委托，验证同场贡献、重复击败、满包重领及旧任务奖励保持 |
 | B7 建筑、生产设施 | B3 后，Building、Journey 生产。扩展材料先确认 B4 映射 | 用相同几何与支撑行为配置变体，核对客户端预览和服务端费用。支持新产物前补齐工单投入、产出、退款和容量的通用快照，复测拆厂、补建和晚加入 |
 
+<a id="csv"></a>
+### B8　CSV 与 UE 原生 DataTable 标准化
+
+**目标**　B1–B7 的业务内容统一以 GalaxyHaven 的 `GameData/<领域>/*.csv` 为唯一可编辑来源。使用 UTF-8，首列 `Name` 为唯一行名，业务编号沿用原 ID。每张表声明继承 `FTableRowBase` 的行结构。变长用料与掉落明细通过外键关联，列名与行属性对应。保留 UE 引擎设置、建造基础参数和 F10 的 `DefaultTuning.ini`，不再保留旧业务 INI 回退。
+
+| 负责方 | 迁移和验证范围 |
+|---|---|
+| B8.1 | B1–B3 商品、配方及 B7 设施、墙体、材料明细，检查报价、错站、退款和拆厂补建 |
+| B8.2 | B4 物品、穿戴、武器攻击及外观，检查槽位、资源、攻击键与两端版本 |
+| B8.3 | B5 技能、效果和 B6 任务、怪物、掉落，检查引用、权重与专服私有数据 |
+| M | 统一表加载、编辑器批量导入和只读校验，移除旧业务段、登记 Cook 目录，更新脚本、配置说明和最终验收 |
+
+1. 用 UE 原生导入器将全部 CSV 转换为候选 DataTable。先检查表头、类型、空值、重复键、跨表引用和业务约束，全部有效后才更新 `Content/GalaxyHaven/DataTables` 下的资产。导入失败给出定位信息，不发布错误配置。提供源文件与已生成资产一致性检查。
+2. 运行时从 DataTable 建立现有目录，沿用稳定 ID、服务端裁决、公开值同步、F10 绑定与在途快照。测试变体独立存放，普通会话不加载。新增同类条目只需改表、导入并重启对应进程。已打包版本需要更新烘焙资产。
+3. 用当前环境增量构建 Editor，检查自动导入、异常数据拒绝、重复运行和资产一致性，运行工程检查、工具测试、领域自动化及一服双端快速回归。覆盖默认内容、变体、调参、晚加入、拆厂、补建和奖励。独立 Server 保持暂停。
+
 <a id="lock"></a>
 ## 6. C 线　修复版本并防止再次脱节
 
@@ -352,6 +369,15 @@ python3.14 Tests/verify_journey.py JourneyIsolation TransactionReplay Catalog --
 | B5 | Editor 增量编译与一服双端快速验收通过 | 通过配置新增两条疾步类技能，验证独立授权和冷却、资源不足、打断、重复学习与请求重放 |
 | B6 | Editor 增量编译与一服双端快速验收通过 | 按编号关联委托、训练兽和掉落，验证协作、重复击败、满包重领与旧单奖励 |
 | B7 | Editor 增量编译与一服双端快速验收通过 | 石墙加固与地基设施按配置报价。核对两人竞建、砖坊专用工单、失厂退款、补建和晚加入 |
+| B8 | 已迁移，Editor 增量编译与一服双端快速验收通过 | 16 张正式 CSV 与 16 个原生 DataTable 逐行一致，保留 F10、稳定 ID 和专服裁决 |
+
+### B8 实施记录
+
+- GalaxyHaven 从 `a7afc48` 更新到 `ebf0042`。三名 Agent 并行负责经济与建筑、物品与武器、技能与任务等业务表。主 Agent 负责导入器、资产生成、调参测试和联机验收。按旧配置逐字段核对，42 条正式定义拆为 50 行，6 组变体的 15 条定义拆为 22 行，数值、引用和调参键一致。旧业务段和测试 TXT 已移除，测试 CSV 仅在自动化开关下加载。
+- 正式表位于 [GameData](../GalaxyHaven/GameData/)。在 GalaxyHaven 根目录执行 `python3.14 Scripts/workspace.py data`，导入器用 `FTableRowBase` 行类型和 `UDataTable` 构建临时表，验证列、类型、业务 ID、材料、技能和掉落关联后更新[原生资产](../GalaxyHaven/Content/GalaxyHaven/DataTables/)。首次写入 16 个，`data --check` 只读检查通过，再次导入写入 0 个。自动化覆盖不合法表头、重复行名、整数溢出、无效的掉落引用和拒绝后原表可用。
+- F10 沿用 `Config/DefaultTuning.ini`。晚加入用例将金属买价从 15 调至 18、木板产量从 1 调至 2。旧单仍产出 1 份木板。交易占用背包容量后，领取下一单被拒绝，扩容后成功领取 2 份木板。专服只公布必要数据，掉落表与明细资产设置为在客户端构建中剔除。已登记 Cook 目录，本轮未执行 Cook、打包、独立 Server 编译或全量回归。
+- 使用相邻 GameTools `69db6f2`，本地改动仅本计划。`python3.14 Scripts/workspace.py build tools` 通过 68 项库测试与 5 项游戏侧测试，静态库哈希不变。工程检查 16 项、调参索引 317 项均通过。仅增量构建 `GalaxyHavenEditor Win64 Development`，首次 51 步，补充候选表拒绝测试和外观版本处理后 13 步，均通过。
+- `python3.14 Tests/verify_journey.py --quick FacilityServer ItemServer SkillServer QuestServer Catalog CatalogReject CatalogLateJoin ItemVariant SkillVariant QuestVariant WallVariant FacilityVariant BlueprintMill Mill QuestTradeSkill --max-fps 60 --port 8724` 退出码为 0。4 个专服测试组执行 20 次自动化，含跨组复测。12 组一服双端通过，含 `BlueprintMill` 自动执行的已完工拆厂路径。各场种子 70435876，地形和网格 CRC 均为 `2d8891fe`。本机[验收摘要](../GalaxyHaven/Saved/Logs/b8-evidence.json)保留 40 份进程日志路径与结果。同目录 `b8-parity.log`、`b8-data-*.log`、`b8-editor-*.log`、`b8-tools.log`、`b8-layout.log`、`b8-debug-catalog.log`、`b8-quick-01.log` 留存核对记录。
 
 ### B7 实施记录
 
