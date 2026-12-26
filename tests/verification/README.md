@@ -4,7 +4,11 @@
 
 ## 运行
 
-在仓库根目录执行以下 PowerShell 命令。Linux 将 `Win64` 换成 `Linux`。B1 距离和 V1 的参考数据由 Python 3 标准库生成，配置时可用 `-DPython3_EXECUTABLE=解释器绝对路径` 指定解释器。生成的文件只写入构建目录。
+在仓库根目录运行 `cmake -DVERIFY=ON -P build.cmake`，即可在常规构建和测试后运行 11 项对照和 13 项计时。加上 `-DEXAMPLES=ON` 可一并运行[安装包示例](../../examples/README.md)。仅验证战斗模块时可运行 `cmake -DONLY=Combat -DVERIFY=ON -P build.cmake`，缺少依赖的项目会跳过。脚本结束后清理临时构建目录，只保留全量 Release 正式包。
+
+常规构建无需 Python。B1 距离和 V1 的参考数据由 Python 3 标准库生成，只写入构建目录。
+
+如需筛选用例或反复计时，可用以下 PowerShell 命令手动链接全量 Release 包。Linux 将 `Win64` 换成 `Linux`。配置验证工程时可用 `-DPython3_EXECUTABLE=解释器绝对路径` 指定解释器。手动创建的 `build/verification/out` 由调用方管理。
 
 ```powershell
 cmake -P build.cmake
@@ -13,7 +17,9 @@ cmake --build build/verification/out --config Release --parallel
 ctest --test-dir build/verification/out -C Release -V --no-tests=error
 ```
 
-构建阶段的 `public_headers` 目标在默认源文件编码下逐个编译已安装的公开头，检查自包含和中文注释兼容性。每个头单独编译，不继承本工程随后添加的 MSVC `/utf-8`。全量安装包注册 11 项对照和 13 项计时。只跑正确性可在最后一条命令后加 `-LE benchmark`，只测性能用 `-L benchmark`。仅复核原有吸附用 `-R "^check[.](b1|distance)$"`。验证单模块时改用对应的安装路径和独立的构建目录，缺少依赖的项目会跳过。
+只跑正确性可在最后一条命令后加 `-LE benchmark`，只测性能用 `-L benchmark`。仅复核吸附用 `-R "^check[.](b1|distance)$"`。
+
+构建阶段的 `public_headers` 目标在默认源文件编码下逐个编译已安装的公开头，检查自包含和中文注释兼容性。每个头单独编译，不继承本工程随后添加的 MSVC `/utf-8`。
 
 ## 对照内容
 

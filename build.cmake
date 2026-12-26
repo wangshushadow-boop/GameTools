@@ -1,4 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
+set(root "${CMAKE_CURRENT_LIST_DIR}")
+include("${root}/cmake/Modules.cmake")
+include("${root}/cmake/Temporary.cmake")
 
 if(NOT DEFINED CONFIG)
     set(CONFIG Release)
@@ -7,82 +10,79 @@ if(NOT CONFIG MATCHES "^(Debug|Release|RelWithDebInfo|MinSizeRel)$")
     message(FATAL_ERROR "CONFIG 请选择 Debug、Release、RelWithDebInfo 或 MinSizeRel")
 endif()
 
-# 默认安装路径保持不变。子集单独构建和安装，避免残留其他模块的头文件或库。
-include("${CMAKE_CURRENT_LIST_DIR}/cmake/Modules.cmake")
-# 组件增加后，调用方仍可用短命令选择所需集合，构建目录按清单顺序生成。
+# ONLY 和模块开关都只选择本次要验证的组件。
 if(DEFINED ONLY)
-    string(REPLACE "," ";" selected "${ONLY}")
-    if(NOT selected)
+    string(REPLACE "," ";" gametools_enabled "${ONLY}")
+    if(NOT gametools_enabled)
         message(FATAL_ERROR "ONLY 至少需要一个组件名")
     endif()
-    foreach(name IN LISTS selected)
+    foreach(name IN LISTS gametools_enabled)
         if(NOT name IN_LIST gametools_modules)
             message(FATAL_ERROR "未知组件 ${name}，可选组件为 ${gametools_modules}")
         endif()
     endforeach()
-    set(gametools_enabled "")
-    foreach(module IN LISTS gametools_modules)
-        string(TOUPPER "${module}" key)
-        if(module IN_LIST selected)
-            list(APPEND gametools_enabled "${module}")
-            set(GAMETOOLS_BUILD_${key} ON)
-        else()
-            set(GAMETOOLS_BUILD_${key} OFF)
-        endif()
-    endforeach()
 endif()
-set(subset "")
-if(NOT gametools_enabled STREQUAL gametools_modules)
-    list(JOIN gametools_enabled "-" selected)
-    string(TOLOWER "/${selected}-only" subset)
-endif()
-
-set(platform "${CMAKE_HOST_SYSTEM_NAME}")
-if(CMAKE_HOST_WIN32)
-    set(platform Win64)
-endif()
-
-# 让 CMake 选择默认编译器和生成器。显式指定时按选择隔离缓存。
-set(options -DBUILD_TESTING=ON "-DCMAKE_BUILD_TYPE=${CONFIG}")
-foreach(module IN LISTS gametools_modules)
-    string(TOUPPER "${module}" key)
-    list(APPEND options "-DGAMETOOLS_BUILD_${key}=${GAMETOOLS_BUILD_${key}}")
+set(modules -DBUILD_TESTING=ON)
+foreach(name IN LISTS gametools_modules)
+    string(TOUPPER "${name}" key)
+    if(name IN_LIST gametools_enabled)
+        list(APPEND modules "-DGAMETOOLS_BUILD_${key}=ON")
+    else()
+        list(APPEND modules "-DGAMETOOLS_BUILD_${key}=OFF")
+    endif()
 endforeach()
-foreach(name IN ITEMS CMAKE_CXX_COMPILER CMAKE_TOOLCHAIN_FILE CMAKE_CXX_FLAGS CMAKE_EXE_LINKER_FLAGS)
+
+# 主工程与安装包测试使用同一工具链。
+set(options "-DCMAKE_BUILD_TYPE=${CONFIG}")
+foreach(name CMAKE_CXX_COMPILER CMAKE_TOOLCHAIN_FILE CMAKE_CXX_FLAGS CMAKE_EXE_LINKER_FLAGS)
     if(DEFINED ${name})
         list(APPEND options "-D${name}=${${name}}")
     endif()
 endforeach()
-
-set(cache_key "${CMAKE_COMMAND}|${options}|$ENV{CXX}|$ENV{CMAKE_TOOLCHAIN_FILE}")
-# CMake 只在初始化缓存时读取这些环境变量。切换参数时也要切换构建目录。
-foreach(name IN ITEMS CXXFLAGS LDFLAGS CL _CL_)
-    string(APPEND cache_key "|${name}=$ENV{${name}}")
-endforeach()
-foreach(name IN ITEMS CMAKE_GENERATOR CMAKE_GENERATOR_PLATFORM CMAKE_GENERATOR_TOOLSET)
+foreach(name CMAKE_GENERATOR CMAKE_GENERATOR_PLATFORM CMAKE_GENERATOR_TOOLSET)
     if(DEFINED ${name})
         set(ENV{${name}} "${${name}}")
     endif()
-    string(APPEND cache_key "|$ENV{${name}}")
 endforeach()
-string(SHA256 cache_id "${cache_key}")
-string(SUBSTRING "${cache_id}" 0 12 cache_id)
 
-set(root "${CMAKE_CURRENT_LIST_DIR}")
-# 模块开关已包含在缓存键内。Windows 的 MSBuild 跟踪文件路径会超长，缓存无需再拼接整份模块名。
-set(build_dir "${root}/build/${platform}/${cache_id}/${CONFIG}")
-set(prefix "${root}/out/${platform}${subset}/${CONFIG}")
+set(test_options --no-tests=error)
+function(build_and_test source dir)
+    gametools_run("${CMAKE_COMMAND}" -S "${source}" -B "${dir}" ${options} ${ARGN})
+    gametools_run("${CMAKE_COMMAND}" --build "${dir}" --config "${CONFIG}" --parallel)
+    gametools_run("${CMAKE_CTEST_COMMAND}" --test-dir "${dir}" -C "${CONFIG}"
+        --output-on-failure ${test_options})
+endfunction()
 
-execute_process(
-    COMMAND "${CMAKE_COMMAND}" -S "${root}" -B "${build_dir}" ${options}
-    COMMAND_ERROR_IS_FATAL ANY)
-execute_process(
-    COMMAND "${CMAKE_COMMAND}" --build "${build_dir}" --config "${CONFIG}" --parallel
-    COMMAND_ERROR_IS_FATAL ANY)
-execute_process(
-    COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${build_dir}" -C "${CONFIG}"
-            --output-on-failure --no-tests=error
-    COMMAND_ERROR_IS_FATAL ANY)
-execute_process(
-    COMMAND "${CMAKE_COMMAND}" --install "${build_dir}" --config "${CONFIG}" --prefix "${prefix}"
-    COMMAND_ERROR_IS_FATAL ANY)
+unset(ENV{DESTDIR})
+gametools_temporary(gt)
+build_and_test("${root}" "${work}/lib" ${modules})
+
+# 先用临时包做可选验证，全部通过才更新正式包。
+if(EXAMPLES OR VERIFY)
+    gametools_run("${CMAKE_COMMAND}" --install "${work}/lib" --config "${CONFIG}" --prefix "${work}/package")
+    set(package "-DGameTools_DIR=${work}/package/lib/cmake/GameTools")
+    if(EXAMPLES)
+        build_and_test("${root}/examples" "${work}/examples" "${package}")
+    endif()
+    if(VERIFY)
+        if(DEFINED Python3_EXECUTABLE)
+            list(APPEND options "-DPython3_EXECUTABLE=${Python3_EXECUTABLE}")
+        endif()
+        # 部分模块只有公开头文件编译检查。
+        if(NOT gametools_enabled STREQUAL gametools_modules)
+            set(test_options "")
+        endif()
+        list(APPEND test_options -V)
+        build_and_test("${root}/tests/verification" "${work}/verify" "${package}")
+    endif()
+endif()
+
+if(CONFIG STREQUAL "Release" AND NOT DEFINED ONLY AND gametools_enabled STREQUAL gametools_modules)
+    set(platform "${CMAKE_HOST_SYSTEM_NAME}")
+    if(CMAKE_HOST_WIN32)
+        set(platform Win64)
+    endif()
+    gametools_run("${CMAKE_COMMAND}" --install "${work}/lib" --config Release
+        --prefix "${root}/out/${platform}/Release")
+endif()
+gametools_finish()

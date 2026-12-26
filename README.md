@@ -12,40 +12,31 @@
 
 ## 构建与测试
 
-需要 CMake 3.20+、支持 C++20 的编译器和对应的构建工具。默认由 CMake 选择本机工具链，可用 GCC、Clang 或 MSVC。游戏工程自行指定与引擎匹配的工具链。每次执行 [build.cmake](build.cmake) 依次配置、编译、运行 CTest，通过后才安装。
+需要 CMake 3.20+、支持 C++20 的编译器和对应的构建工具。在仓库根目录运行以下命令。
 
-| 构建内容 | 仓库根目录命令 | Linux 安装目录 |
-| --- | --- | --- |
-| 全部模块 | `cmake -P build.cmake` | `out/Linux/Release` |
-| 建造、结构破坏与体素 | `cmake "-DONLY=Destruction,Building,Voxel" -P build.cmake` | `out/Linux/destruction-building-voxel-only/Release` |
-| 建造与结构破坏 | `cmake "-DONLY=Destruction,Building" -P build.cmake` | `out/Linux/destruction-building-only/Release` |
-| 结构破坏与体素 | `cmake "-DONLY=Destruction,Voxel" -P build.cmake` | `out/Linux/destruction-voxel-only/Release` |
-| 仅背包 | `cmake "-DONLY=Inventory" -P build.cmake` | `out/Linux/inventory-only/Release` |
-| 仅空间数学 | `cmake "-DONLY=Math" -P build.cmake` | `out/Linux/math-only/Release` |
-| 仅结构破坏 | `cmake "-DONLY=Destruction" -P build.cmake` | `out/Linux/destruction-only/Release` |
-| 仅建造 | `cmake "-DONLY=Building" -P build.cmake` | `out/Linux/building-only/Release` |
-| 仅体素 | `cmake "-DONLY=Voxel" -P build.cmake` | `out/Linux/voxel-only/Release` |
-| 仅合成与生产 | `cmake -DONLY=Crafting -P build.cmake` | `out/Linux/crafting-only/Release` |
-| 仅属性 | `cmake -DONLY=Attributes -P build.cmake` | `out/Linux/attributes-only/Release` |
-| 仅装备 | `cmake -DONLY=Equipment -P build.cmake` | `out/Linux/equipment-only/Release` |
-| 仅战斗 | `cmake -DONLY=Combat -P build.cmake` | `out/Linux/combat-only/Release` |
-| 战斗组合示例所需模块 | `cmake "-DONLY=Attributes,Combat,Skill,Action" -P build.cmake` | `out/Linux/attributes-combat-skill-action-only/Release` |
-| 仅资源 | `cmake -DONLY=Resource -P build.cmake` | `out/Linux/resource-only/Release` |
-| 仅技能 | `cmake -DONLY=Skill -P build.cmake` | `out/Linux/skill-only/Release` |
-| 仅任务 | `cmake -DONLY=Quest -P build.cmake` | `out/Linux/quest-only/Release` |
-| 仅经济与交易 | `cmake -DONLY=Economy -P build.cmake` | `out/Linux/economy-only/Release` |
-| 仅掉落 | `cmake -DONLY=Loot -P build.cmake` | `out/Linux/loot-only/Release` |
-| 仅动作 | `cmake -DONLY=Action -P build.cmake` | `out/Linux/action-only/Release` |
+```sh
+cmake -P build.cmake
+```
 
-Windows x64 的安装路径将 `Linux` 换成 `Win64`。可在 `-P` 前加 `-DCONFIG=Debug` 切换配置。Linux 下可用 `CXX=clang++ cmake -P build.cmake` 选择编译器，也可用 `-DCMAKE_TOOLCHAIN_FILE=绝对路径` 指定工具链。脚本按配置、模块组合和显式工具链参数隔离构建缓存。同一平台、配置和模块组合共用安装目录，需要并存多套二进制时请用独立的 CMake 构建目录和安装前缀。
+[脚本](build.cmake)每次从空目录配置并编译全部模块，运行 CTest，通过后更新本平台唯一的全量 Release 包。Windows x64 使用 `out/Win64/Release`，Linux 使用 `out/Linux/Release`。构建和测试失败时保留原包。
 
-脚本在 `CXXFLAGS`、`LDFLAGS` 或 MSVC 的 `CL`、`_CL_` 改变时使用独立缓存。直接运行 `cmake -S ... -B ...` 时，CMake 只在首次配置时读取 `CXXFLAGS`，复用已有构建目录请显式传入 `-DCMAKE_CXX_FLAGS=...`。运行 `cmake -P tests/build_regression.cmake` 可独立验证缓存切换、快速浮点模式和同目录重装。
+日常构建无需 Python。其他验证按需运行。
 
-需要复测吸附边界、连通性和批量编辑，或查看各模块的性能数据时，可运行[安装包对照与计时](tests/verification/README.md)。日常构建无需 Python。
+| 目的 | 命令 |
+| --- | --- |
+| 只测建造和结构破坏 | `cmake "-DONLY=Building,Destruction" -P build.cmake` |
+| 用 Debug 验证 | `cmake -DCONFIG=Debug -P build.cmake` |
+| 加跑[安装包示例](examples/README.md) | `cmake -DEXAMPLES=ON -P build.cmake` |
+| 加跑示例、[独立对照和计时](tests/verification/README.md)（需 Python 3） | `cmake -DEXAMPLES=ON -DVERIFY=ON -P build.cmake` |
+| 验证构建参数切换、失败清理和同目录重装 | `cmake -P tests/build_regression.cmake` |
+
+`ONLY`、关闭部分模块或使用非 Release 配置时只做临时验证，不更新正式包。示例和对照使用本次编译的临时安装包，也必须通过才会更新正式包。可在 `-P` 前加 `-DCMAKE_TOOLCHAIN_FILE=绝对路径` 指定工具链。
+
+日常构建和独立回归分别使用 `build/gt/` 和 `build/gt-test/`，结束后自动清理。异常中断后，下次运行同一脚本会清理带标记的临时工作区。请勿在这两处存放手写文件。两个入口共用一个零字节的 `build/.gametools.lock`，防止同时运行。脚本不归档日志、缓存或旧版本，不清扫已有的其他构建目录和安装包。
 
 ## 按需接入
 
-`build.cmake` 的 `ONLY` 接受逗号分隔的组件名，按清单顺序生成目录。也可以逐项传 `-DGAMETOOLS_BUILD_<大写组件名>=OFF`，两种选择方式请分开使用。各模块开关默认开启，至少保留一项。关闭的模块不参与编译、测试和安装。静态库 `GameTools` 包含全部已启用模块的目标文件，可直接供非 CMake 工程链接。模块库和聚合库复用同一份编译结果。
+`ONLY` 接受逗号分隔的组件名。也可以逐项传 `-DGAMETOOLS_BUILD_<大写组件名>=OFF`，两种方式请分开使用。各模块开关默认开启，至少保留一项。需要长期链接某个模块时，可直接使用全量包中对应的 CMake 目标或静态库。聚合库 `GameTools` 包含全部已启用模块的目标文件，与模块库复用同一份编译结果。
 
 安装时将实际写入的头文件和静态库路径及其 SHA-256 记录在 `lib/cmake/GameTools/installed.sha256`。同目录重装时，只清理记录中已不再使用且内容未变的文件。首次从无清单的旧版升级时，保留无法确认归属的旧文件。
 

@@ -1,4 +1,4 @@
-# 配置与脚本模式共用清单，登记顺序决定子集的构建和安装路径。
+# 配置与构建脚本共用模块清单，默认启用所有模块。
 set(gametools_modules "")
 set(gametools_enabled "")
 macro(gametools_module module)

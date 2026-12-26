@@ -34,7 +34,11 @@
 | [改建与破口](siege_wall.cpp) | Building、Destruction、Voxel | 换墙保留挂件，击穿后按剩余支点分组，补洞不召回残件 |
 | [蓝图与分载](siege_tower.cpp) | Building、Destruction | 校验蓝图、分配 11 N 载荷，接头超载后平台连挂件掉落 |
 
-在[仓库根目录](../README.md)的 Bash 或 PowerShell 中运行以下命令。Windows 将 `Linux` 换成 `Win64`。库和示例使用同一套工具链。
+## 运行示例
+
+在[仓库根目录](../README.md#构建与测试)运行 `cmake -DEXAMPLES=ON -P build.cmake`。脚本在常规构建和测试后，用安装包编译并运行示例，结束后清理临时文件。仅验证建造模块时，运行 `cmake -DONLY=Building -DEXAMPLES=ON -P build.cmake`。脚本只保留全量 Release 正式包，模块子集和其他配置使用临时安装目录。
+
+如需保留示例程序或用 CTest 筛选用例，可在 Bash 或 PowerShell 中手动构建。库和示例使用同一套工具链。Windows 将 `Linux` 换成 `Win64`。手动创建的 `build/example` 由调用方管理。
 
 ```sh
 cmake -P build.cmake
@@ -43,17 +47,13 @@ cmake --build build/example --config Release
 ctest --test-dir build/example -C Release --output-on-failure --no-tests=error
 ```
 
-只需要一个模块时，按[首页构建表](../README.md#构建与测试)选择对应的单模块命令和安装目录，替换上面的第一条命令和第二条命令中的 `out/Linux/Release`。CTest 会自动选择对应的示例。
-
-例如，Windows 下仅验证建造模块时，使用 `out/Win64/building-only/Release`。不同安装包建议使用不同的示例构建目录，避免混用 CMake 缓存。
-
 ## 战斗调参和回放
 
-在仓库根目录用 PowerShell 构建四个模块和安装包示例。下列可执行文件路径适用于 Win64 的 Visual Studio 生成器。Linux 单配置生成器将安装目录中的 `Win64` 换成 `Linux`，可执行文件为 `build/combat-demo/combat_preview`。
+运行 `cmake "-DONLY=Attributes,Combat,Skill,Action" -DEXAMPLES=ON -P build.cmake` 可验证四个模块的组合示例。需要反复调参时，按下列 PowerShell 命令手动链接全量 Release 包。可执行文件路径适用于 Win64 的 Visual Studio 生成器。Linux 单配置生成器将安装目录中的 `Win64` 换成 `Linux`，可执行文件为 `build/combat-demo/combat_preview`。
 
 ```powershell
-cmake "-DONLY=Attributes,Combat,Skill,Action" -P build.cmake
-cmake -S examples -B build/combat-demo -DCMAKE_BUILD_TYPE=Release "-DGameTools_DIR=$PWD/out/Win64/attributes-combat-skill-action-only/Release/lib/cmake/GameTools"
+cmake -P build.cmake
+cmake -S examples -B build/combat-demo -DCMAKE_BUILD_TYPE=Release "-DGameTools_DIR=$PWD/out/Win64/Release/lib/cmake/GameTools"
 cmake --build build/combat-demo --config Release
 ctest --test-dir build/combat-demo -C Release -R "^combat_" --output-on-failure --no-tests=error
 $preview = "./build/combat-demo/Release/combat_preview.exe"
@@ -78,7 +78,7 @@ $preview = "./build/combat-demo/Release/combat_preview.exe"
 
 ## 建筑战损
 
-用 `cmake "-DONLY=Destruction,Building,Voxel" -P build.cmake` 构建三个模块。按上文配置示例时，Windows 使用 `out/Win64/destruction-building-voxel-only/Release`。在安装包示例的 CTest 命令末尾加 `-R "^siege_"` 可只跑这三项。
+用 `cmake "-DONLY=Destruction,Building,Voxel" -DEXAMPLES=ON -P build.cmake` 验证三个模块及其示例。若已[手动构建示例](#运行示例)，在 CTest 命令末尾加 `-R "^siege_"` 可只跑这三项。
 
 1. [连廊](siege_bridge.cpp)从接头生成候选，再用放置计划建图。两次命中累计打断左接头，右端预算恰好够到最远一跨。另一侧失效时模拟一次残件创建失败，检查原图、回执和耐久，再成功移交和重建。
 2. [改建与破口](siege_wall.cpp)将同一次命中的重复碰撞格合并，每发分别扣减防护。第一发只写伤痕，第二发清除中列。缺块、旧版本、片段编号耗尽和残件准备失败均不提交。示例版本覆盖伤痕在内的整个试验快照。
@@ -93,13 +93,10 @@ $preview = "./build/combat-demo/Release/combat_preview.exe"
 3. 根据实际脱落组释放节点、槽位和关联连接，清理断边记录。重新求解不再产生残件，旧桥面也无法为新构件提供支撑。
 4. 用新节点和接头 ID 在相同槽位重建。旧节点 ID 无法拆除新桥面。主动拆第一根柱时仍稳定，拆最后一根柱时只移交新桥面，最后仅剩两个地基。
 
-在 Windows 仓库根目录可仅启用这两个模块。Linux 将 `Win64` 换成 `Linux`。
+仅启用这两个模块时，在仓库根目录运行以下命令。若已[手动构建示例](#运行示例)，可在 CTest 命令末尾加 `-R "^build_bridge$"` 单独运行桥面示例。
 
 ```sh
-cmake "-DONLY=Destruction,Building" -P build.cmake
-cmake -S examples -B build/example-bridge -DCMAKE_BUILD_TYPE=Release "-DGameTools_DIR=$PWD/out/Win64/destruction-building-only/Release/lib/cmake/GameTools"
-cmake --build build/example-bridge --config Release
-ctest --test-dir build/example-bridge -C Release -R "^build_bridge$" --output-on-failure --no-tests=error
+cmake "-DONLY=Destruction,Building" -DEXAMPLES=ON -P build.cmake
 ```
 
 示例只验证连通性。地面接触和可接合点由试验场景给出，未计算承载上限、弯矩或刚体运动。
@@ -127,11 +124,8 @@ ctest --test-dir build/example-bridge -C Release -R "^build_bridge$" --output-on
 
 常规测试运行上述固定场景。运行 `cut_wall --exhaustive` 可在原点穷举单锚和双锚墙的全部切除组合，也可通过[安装包对照工程](../tests/verification/README.md)运行 `check.t2`。
 
-仓库内的 `aggregate.cut_wall` 链接聚合库，安装示例 `cut_wall` 链接两个模块库。缺少任一依赖时，两处均跳过。Windows 下可单独验证这两个模块，Linux 将 `Win64` 换成 `Linux`。
+仓库内的 `aggregate.cut_wall` 链接聚合库，安装示例 `cut_wall` 链接两个模块库。缺少任一依赖时，两处均跳过。下列命令仅启用这两个模块。若已[手动构建示例](#运行示例)，可在 CTest 命令末尾加 `-R "^cut_wall$"` 单独运行切墙示例。
 
 ```sh
-cmake "-DONLY=Destruction,Voxel" -P build.cmake
-cmake -S examples -B build/example-wall -DCMAKE_BUILD_TYPE=Release "-DGameTools_DIR=$PWD/out/Win64/destruction-voxel-only/Release/lib/cmake/GameTools"
-cmake --build build/example-wall --config Release
-ctest --test-dir build/example-wall -C Release -R "^cut_wall$" --output-on-failure --no-tests=error
+cmake "-DONLY=Destruction,Voxel" -DEXAMPLES=ON -P build.cmake
 ```
