@@ -101,8 +101,8 @@ flowchart TD
 | [掉落](modules/loot/README.md) | 权重总和与整数票号选择 | 已实现 |
 | [动作](modules/action/README.md) | 组间互斥、优先级打断、时间线、输入缓存、快照回退、连招与蓄力 | 已实现 |
 | [建造](modules/building/README.md) | 单件与批量施工计划 | 已实现选料、拼接、整组预占、姿态生成、接头容量、替换、拆除、蓝图配对、拖建阵列和层级组合编辑 |
-| [结构破坏](modules/destruction/README.md) | 耐久、支撑和脱落分组 | 无向连通索引、有向衰减、整数分载和超载迭代。有向图复用与单接口分支对照待统一验证 |
-| [体素](modules/voxel/README.md) | 分块、局部编辑与连通性 | 批量差量、六面连通、球柱选格与受损格映射。材料盒与体素格互转、整盒清除已实现，待统一验证 |
+| [结构破坏](modules/destruction/README.md) | 耐久、支撑和脱落分组 | 无向连通索引、有向衰减、整数分载和超载迭代。有向图复用与单接口分支对照已通过 [D7 回归](modules/destruction/tests/solver_test.cpp) |
+| [体素](modules/voxel/README.md) | 分块、局部编辑与连通性 | 批量差量、六面连通、球柱选格与受损格映射。材料盒与体素格互转、整盒清除已通过 [V6 回归](modules/voxel/tests/boxes_test.cpp) |
 | [星球](modules/planet/README.md) | 球面坐标与地表分区 | 规划 |
 
 ## 模块约定

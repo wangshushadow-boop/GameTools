@@ -104,7 +104,7 @@ D1 接收无向连接图，`gametools::destruction::analyze_support` 同时忽�
 
 ## D7 有向支撑图复用与分支对照
 
-[`StructureSolver`](include/gametools/destruction/solver.hpp) 复用 D3–D5 的编号映射、邻接表和临时数组。调用方持有求解器，每个并发请求独立使用一份。以下代码已实现，待统一验证。
+[`StructureSolver`](include/gametools/destruction/solver.hpp) 复用 D3–D5 的编号映射、邻接表和临时数组。调用方持有求解器，每个并发请求独立使用一份。[回归测试](tests/solver_test.cpp)对照每次重建和重复使用的结果，另用手算检查双锚分载、断边与连锁脱落。
 
 1. 用 `prepare(nodes, edges)` 提交本次完整拓扑。节点及挂件属性、接头编号、端点、双向损耗和输入次序逐项一致才复用。任何变化重建索引。准备失败后不能沿用旧图。
 2. 放置试算调用 `inspect(anchors, loads, capacities)`，先看 `support.status` 和脱落组，全部受支撑时再读 `load`。正式连锁调用 `collapse(anchors, loads, capacities, destroyed, broken, max_rounds)`。两者都重新读取锚点与属性，返回结果独立持有。每轮撤锚或断边只更新本次工作区，保留物理连接和禁用入向支撑分别处理。

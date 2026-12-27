@@ -9,7 +9,7 @@
 | V3 六面连通片 | [`<gametools/voxel/components.hpp>`](include/gametools/voxel/components.hpp) | [测试](tests/components_test.cpp) · [示例](../../examples/components.cpp) |
 | V4 范围选格 | [`<gametools/voxel/footprint.hpp>`](include/gametools/voxel/footprint.hpp) | [测试](tests/footprint_test.cpp) · [独立对照](../../tests/verification/checks/v4.cpp) |
 | V5 稀疏伤痕 | [`<gametools/voxel/cell_damage.hpp>`](include/gametools/voxel/cell_damage.hpp) | [测试](tests/cell_damage_test.cpp) · [战损示例](../../examples/siege_wall.cpp) |
-| V6 材料盒与材料格互转、整盒清除 | [`<gametools/voxel/boxes.hpp>`](include/gametools/voxel/boxes.hpp) | 已实现，待统一验证 |
+| V6 材料盒与材料格互转、整盒清除 | [`<gametools/voxel/boxes.hpp>`](include/gametools/voxel/boxes.hpp) | [穷举与边界测试](tests/boxes_test.cpp) |
 
 ## 坐标与索引
 
