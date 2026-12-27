@@ -9,6 +9,7 @@
 | V3 六面连通片 | [`<gametools/voxel/components.hpp>`](include/gametools/voxel/components.hpp) | [测试](tests/components_test.cpp) · [示例](../../examples/components.cpp) |
 | V4 范围选格 | [`<gametools/voxel/footprint.hpp>`](include/gametools/voxel/footprint.hpp) | [测试](tests/footprint_test.cpp) · [独立对照](../../tests/verification/checks/v4.cpp) |
 | V5 稀疏伤痕 | [`<gametools/voxel/cell_damage.hpp>`](include/gametools/voxel/cell_damage.hpp) | [测试](tests/cell_damage_test.cpp) · [战损示例](../../examples/siege_wall.cpp) |
+| V6 材料盒与材料格互转 | [`<gametools/voxel/boxes.hpp>`](include/gametools/voxel/boxes.hpp) | 已实现，待统一验证 |
 
 ## 坐标与索引
 
@@ -125,6 +126,16 @@
 失败无部分输出。调用方负责同材质重建时的身份复核、换料及移交时清除旧伤痕、相同材料重复写入时保留原伤。设 N 为命中或结算条数、材料定义和伤痕数之和，时间 O(N log(N + 2))，额外空间 O(N)，无需扫描整个材料数组。
 
 [战损示例](../../examples/siege_wall.cpp)用构件替换、范围选格和逐击结算演示单锚、双锚墙的破口与修补。仅该示例组合 Building、Destruction 和 Voxel。独立对照 `check.v4` 在 5×3×3 小区域按格穷举 7,056 组球与柱，比较几何命中、实心目标和伤痕变化。V4、V5 的实际游戏帧成本未测。
+
+## 材料盒与材料格互转
+
+每次只处理一个构件的完整 `Region`。调用方选择格原点与步长，先确认实体、切口和材料边界可精确表示。不同实例分别处理，避免相邻且同材质的两个构件被合并。
+
+- `rasterize_boxes(region, boxes, max_cells)` 在分配前检查区域体积上限。每个 `MaterialBox` 含整数区域和非零材料号。未覆盖格为 0，同材质重叠也拒绝。
+- `merge_material_boxes(region, materials)` 按 X 最快的线性顺序寻找首个未处理实心格，沿 X 扩展，再沿 Y 纳入整行、沿 Z 纳入整层。仅合并未使用的同材质格，遇孔洞停止。输出顺序确定，不保证盒数最少或恢复原分盒顺序。
+- 非法尺寸、末格溢出、越界、超预算或输入长度不符返回 `std::nullopt`，不改输入。合法区域内没有材料时，全零数组和空盒列表可相互转换。对合并结果再次回填，逐格对比可检查材料与占据是否保留。
+
+设 V 为完整区域格数。回填和合并各需 O(V) 时间与 O(V) 空间，含输出。合并时每个盒只额外检查至多一个未通过的行和层。批量编辑的排序、连通重标与游戏端重建另计。完整长方体只需要一个盒，转换收益须按实际操作序列测量。
 
 ## 本机测量
 

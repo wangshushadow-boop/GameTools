@@ -9,6 +9,8 @@ using MaterialId = std::uint32_t; // 0 为空，其余编号由调用方定义�
 struct Region {
     Coord origin;
     Coord extent;
+
+    bool operator==(const Region&) const = default;
 };
 
 struct CellEdit {
