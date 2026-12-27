@@ -1,12 +1,22 @@
 # 合成与生产
 
-[GameTools](../../README.md) · [接口](include/gametools/crafting/recipe.hpp) · [单测](tests/recipe_test.cpp) · [示例](../../examples/crafting_recipe.cpp)
+[GameTools](../../README.md) · [配方接口](include/gametools/crafting/recipe.hpp) · [配方测试](tests/recipe_test.cpp) · [示例](../../examples/crafting_recipe.cpp)
 
 链接 `GameTools::Crafting`。`plan_recipe` 只计算一张配方的批量消耗、产出与缺料。库存与结果按同一个从零开始的物品索引排列。输入、产出表都要非空，每行数量和批数为正，库存非负，结果区不能与输入重叠。
 
 先合并同类项再乘批数，本次产出不能抵扣所需原料。成功和缺料时写出每种物品的明细，多余的结果空间保持不变。`InsufficientMaterials` 可用于显示完整缺料列表，禁止据此扣料。无效输入、溢出或缓冲区不足时保持输出不变，所需长度为库存表长度。
 
-游戏负责配方、解锁、工坊计时、扣料、容量、成品入库及领取去重。
+## 生产工单
+
+[工单接口](include/gametools/crafting/order.hpp)返回下一阶段，调用方在库存操作成功后提交。计时、设施检查、库存格位、工单编号和请求去重由游戏管理。见[工单测试](tests/order_test.cpp)。
+
+| 调用 | 规则 |
+| --- | --- |
+| `plan_order_start` | 从 `Idle` 或 `Collected` 开工，使用成功配方的明细。逐项检查 `库存 − 投入 + 产出 ≤ 容量`，通过后将投入和产出分别复制到调用方的快照，建议阶段为 `Running` |
+| `finish_order` | 对加工中的工单，完工时设施有效则转为 `Ready`，加工中失去设施则转为 `Refund`。其余阶段保持原值 |
+| `plan_collection` | 从 `Ready` 领取全部成品，从 `Refund` 领回全部原料，均只读取开工快照。入库失败时保留原阶段重试，成功后提交 `Collected` |
+
+所有数量数组非空、等长，按同一个物品索引排列。开工时库存和容量非负，库存不超过容量。开工检查投入和产出两份明细，领取只检查本次应发的一份。被检查的明细必须非负且至少有一项为正。输出数组与其他数组不得重叠。开工或领取被拒绝时，输出和阶段不变。两者耗时 `O(N)`，无堆分配。完工处理为常数时间。
 
 ## 计算成本
 

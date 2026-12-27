@@ -2,18 +2,13 @@
 
 int main() {
     using namespace gametools::skill;
-    const auto learn = [](bool known, bool met, std::int64_t price, std::int64_t balance, LearnStatus status) {
-        const auto result = check_learn(known, met, price, balance);
-        return result.status == status && result.debit == (status == LearnStatus::Success ? price : 0);
-    };
-    if (!learn(false, true, 10, 10, LearnStatus::Success) ||
-        !learn(false, true, 0, 0, LearnStatus::Success) ||
-        !learn(false, true, INT64_MAX, INT64_MAX, LearnStatus::Success)) return 1;
-    if (!learn(true, false, 10, 0, LearnStatus::AlreadyKnown) ||
-        !learn(false, false, 10, 0, LearnStatus::MissingPrerequisites) ||
-        !learn(false, true, 10, 9, LearnStatus::InsufficientFunds)) return 2;
-    if (!learn(true, true, -1, 0, LearnStatus::InvalidInput) ||
-        !learn(false, true, 0, -1, LearnStatus::InvalidInput)) return 3;
+    if (check_learn(false, true, 10) != LearnStatus::Success ||
+        check_learn(false, true, 0) != LearnStatus::Success ||
+        check_learn(false, true, INT64_MAX) != LearnStatus::Success) return 1;
+    if (check_learn(true, false, 10) != LearnStatus::AlreadyKnown ||
+        check_learn(false, false, 10) != LearnStatus::MissingPrerequisites) return 2;
+    if (check_learn(true, true, -1) != LearnStatus::InvalidInput ||
+        check_learn(false, false, INT64_MIN) != LearnStatus::InvalidInput) return 3;
 
     const auto cast = [](bool known, bool blocked, int available, int cost, std::int64_t ms, CastStatus status) {
         const auto result = check_cast(known, blocked, available, cost, ms);
@@ -30,9 +25,5 @@ int main() {
     if (!cast(true, false, -1, 0, 0, CastStatus::InvalidInput) ||
         !cast(true, false, 1, -1, 0, CastStatus::InvalidInput) ||
         !cast(false, false, 1, 0, -1, CastStatus::InvalidInput)) return 6;
-    std::int64_t coins = 10;
-    coins -= check_learn(false, true, 10, coins).debit;
-    coins -= check_learn(true, true, 10, coins).debit;
-    if (coins != 0) return 7;
     return 0;
 }

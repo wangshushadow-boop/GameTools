@@ -1,0 +1,50 @@
+﻿#pragma once
+#include <gametools/crafting/recipe.hpp>
+
+namespace gametools::crafting {
+
+enum class OrderStage : std::uint8_t { Idle, Running, Ready, Refund, Collected };
+enum class OrderStatus { Success, InvalidInput, InvalidTransition, NoCapacity };
+
+struct OrderPlan {
+    OrderStatus status;
+    OrderStage next;
+};
+
+[[nodiscard]] constexpr bool can_start_order(OrderStage stage) noexcept {
+    return stage == OrderStage::Idle || stage == OrderStage::Collected;
+}
+
+[[nodiscard]] constexpr bool can_collect_order(OrderStage stage) noexcept {
+    return stage == OrderStage::Ready || stage == OrderStage::Refund;
+}
+
+// 下调单种物品容量时，仍须容纳工单可能交付的整笔数量。退料与成品只会领取其一。
+[[nodiscard]] constexpr bool fits_order_capacity(OrderStage stage, std::int32_t input,
+                                                std::int32_t output, std::int32_t limit) noexcept {
+    if (limit < 0) return false;
+    switch (stage) {
+    case OrderStage::Running: return input >= 0 && input <= limit && output >= 0 && output <= limit;
+    case OrderStage::Ready: return output >= 0 && output <= limit;
+    case OrderStage::Refund: return input >= 0 && input <= limit;
+    default: return can_start_order(stage);
+    }
+}
+
+// 使用已通过 plan_recipe 的明细，按扣料后的余量核对成品容量并封存投入与产出。
+// 各数组按同一物品索引等长排列，输出与其他数组不重叠。拒绝时不写输出。
+[[nodiscard]] OrderPlan plan_order_start(OrderStage stage, std::span<const RecipeLine> lines,
+                                         std::span<const std::int32_t> available,
+                                         std::span<const std::int32_t> capacities,
+                                         std::span<std::int32_t> inputs,
+                                         std::span<std::int32_t> outputs) noexcept;
+
+// 仅加工中的工单响应完工或设施丢失，已确定的领取内容不会被后续事件改写。
+[[nodiscard]] OrderStage finish_order(OrderStage stage, bool facility_available) noexcept;
+
+// 按开工快照写入整笔待领数量。调用方入库成功后才提交 next，失败可按原阶段重试。
+[[nodiscard]] OrderPlan plan_collection(OrderStage stage, std::span<const std::int32_t> inputs,
+                                        std::span<const std::int32_t> outputs,
+                                        std::span<std::int32_t> received) noexcept;
+
+} // namespace gametools::crafting

@@ -3,11 +3,13 @@ project(GameTools LANGUAGES CXX)
 
 include(cmake/Modules.cmake)
 
-# 不同构建目录的同名归档可能有相同时间戳。只在安装本库期间强制刷新。
+# 新目录保留源文件时间，便于示例增量编译。覆盖安装时防止同时间戳的旧归档残留。
 install(CODE [[
     list(LENGTH CMAKE_INSTALL_MANIFEST_FILES _gametools_first_file)
     set(_gametools_saved_install_always "$ENV{CMAKE_INSTALL_ALWAYS}")
-    set(ENV{CMAKE_INSTALL_ALWAYS} 1)
+    if(EXISTS "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}")
+        set(ENV{CMAKE_INSTALL_ALWAYS} 1)
+    endif()
 ]])
 
 if(MSVC)

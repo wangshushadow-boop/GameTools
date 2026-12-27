@@ -15,7 +15,7 @@
 | [属性](attributes_value.cpp) | `GameTools::Attributes` | 合并固定值与基点修正，限幅 |
 | [装备](equipment_loadout.cpp) | `GameTools::Equipment` | 检查冲突槽位并列出卸装实例 |
 | [战斗](combat_damage.cpp) | `GameTools::Combat` | 单次命中、减免和倒地判定 |
-| [战斗训练](combat_training.cpp) | Combat | 对照旧普攻和重击，分两段破盾、扣血和治疗 |
+| [战斗训练](combat_training.cpp) | Combat | 检查普攻、重击、倒地后追击、分段破盾和治疗 |
 | [调参预览](combat_preview.cpp) | Combat | 命令行调整时序、攻防和体力，打印可重放的参数及结果 |
 | [双目标回放](combat_sequence.cpp) | Attributes、Combat、Skill、Action | 同一批接触在不同步长和顺序下结果一致，打断、重发和换代不重复结算 |
 | [周期与触发](combat_effects.cpp) | Combat | 刷新、到期、驱散、持续治疗、吸血与反伤由调用方组合 |
@@ -36,7 +36,7 @@
 
 ## 运行示例
 
-在[仓库根目录](../README.md#构建与测试)运行 `cmake -DEXAMPLES=ON -P build.cmake`。脚本在常规构建和测试后，用安装包编译并运行示例，结束后清理临时文件。仅验证建造模块时，运行 `cmake -DONLY=Building -DEXAMPLES=ON -P build.cmake`。脚本只保留全量 Release 正式包，模块子集和其他配置使用临时安装目录。
+在[仓库根目录](../README.md#构建与测试)运行 `cmake -DEXAMPLES=ON -P build.cmake`。脚本在常规构建和测试后，用本次安装包增量编译并运行示例，结束后只清理临时安装包。仅验证建造模块时，运行 `cmake -DONLY=Building -DEXAMPLES=ON -P build.cmake`。
 
 如需保留示例程序或用 CTest 筛选用例，可在 Bash 或 PowerShell 中手动构建。库和示例使用同一套工具链。Windows 将 `Linux` 换成 `Win64`。手动创建的 `build/example` 由调用方管理。
 

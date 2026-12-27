@@ -27,11 +27,11 @@ int main() {
     constexpr auto ok = HitStatus::Success;
     const DamagePart single[]{{100, 20, 0, 2500}};
     check("单项暴击", {single, true, 15000}, {60}, {ok, 90, 0, 60, {}, false, true});
-    for (const auto hp : {0, 60, 90, 100}) {
-        const auto old = resolve_hit(100, 20, true, 15000, 2500, hp);
-        check("旧接口逐字段对照", {single, true, 15000}, {hp},
-              {old.status, old.damage, 0, old.applied, {old.hp_after}, false, old.downed_now});
-    }
+    check("已倒地不重复击倒", {single, true, 15000}, {0}, {ok, 90, 0, 0, {}, false, false});
+    check("恰好击倒", {single, true, 15000}, {90}, {ok, 90, 0, 90, {}, false, true});
+    check("命中后存活", {single, true, 15000}, {100}, {ok, 90, 0, 90, {10}, false, false});
+    const DamagePart defended[]{{100, 101}};
+    check("防御高于攻击", {defended}, {50}, {ok, 0, 0, 0, {50}, false, false});
     const DamagePart rounded[]{{3, 0, 0, 3000}};
     check("暴击和抗性逐次取整", {rounded, true, 15000}, {100}, {ok, 2, 0, 2, {98}, false, false});
 
@@ -54,6 +54,8 @@ int main() {
     std::array<DamagePart, max_damage_parts + 1> maximum;
     maximum.fill({INT32_MAX});
     auto limit = std::span{maximum}.first(max_damage_parts);
+    check("单项最大暴击", {limit.first(1), true, max_critical_bp}, {INT32_MAX},
+          {ok, 10LL * INT32_MAX, 0, INT32_MAX, {}, false, true});
     check("最大分量与最大倍率", {limit, true, max_critical_bp}, {INT32_MAX, INT32_MAX},
           {ok, 343597383520LL, INT32_MAX, INT32_MAX, {}, true, true});
     reject("超出分量上限", {maximum});

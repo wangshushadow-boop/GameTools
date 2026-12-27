@@ -1,6 +1,7 @@
 #include <gametools/destruction/support.hpp>
 #include <algorithm>
 #include <cstddef>
+#include <utility>
 
 namespace gametools::destruction {
 
@@ -83,6 +84,16 @@ SupportResult analyze_support(std::span<const NodeId> nodes, std::span<const Nod
         std::ranges::sort(group);
     }
     return result;
+}
+
+IsolationPlan isolate_node(std::span<const NodeId> nodes, std::span<const Connection> connections, NodeId target) {
+    if (std::ranges::find(nodes, target) == nodes.end()) return {SupportStatus::InvalidInput, {}, {}};
+    std::vector<ConnectionId> cuts;
+    for (const auto& edge : connections)
+        if (edge.a == target || edge.b == target) cuts.push_back(edge.id);
+    auto result = analyze_support(nodes, {}, connections, cuts);
+    if (result.status != SupportStatus::Success) return {result.status, {}, {}};
+    return {result.status, std::move(cuts), std::move(result.detached_groups)};
 }
 
 } // namespace gametools::destruction

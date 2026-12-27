@@ -35,5 +35,14 @@ int main() {
             result.fee != 12345LL * 27 * rate / 10000 ||
             result.buyer_pays != result.seller_gets + result.fee) return 8;
     }
+    const auto check = [](std::int64_t balance, std::int64_t delta, Status expected, std::int64_t after) {
+        const auto result = plan_balance(balance, delta);
+        return result.status == expected && result.balance_after == after;
+    };
+    if (!check(10, 5, Status::Success, 15) || !check(10, -10, Status::Success, 0) ||
+        !check(0, INT64_MAX, Status::Success, INT64_MAX) || !check(INT64_MAX, 0, Status::Success, INT64_MAX)) return 9;
+    if (!check(-1, 1, Status::InvalidInput, -1) || !check(10, -11, Status::InsufficientFunds, 10) ||
+        !check(INT64_MAX, INT64_MIN, Status::InsufficientFunds, INT64_MAX) ||
+        !check(INT64_MAX, 1, Status::Overflow, INT64_MAX)) return 10;
     return 0;
 }

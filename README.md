@@ -2,7 +2,7 @@
 
 面向多款游戏的纯 C++20 静态库。模块接收普通数据，计算规则或算法结果。游戏项目管理引擎对象、网络权限、状态提交与存档。
 
-**当前可用**　[建造](modules/building/README.md)支持接头吸附、占位检查、改建和蓝图批量放置。[结构破坏](modules/destruction/README.md)计算构件与接头耐久、有向支撑、简化分载和连锁脱落。[体素](modules/voxel/README.md)支持分块、批量编辑、范围命中、稀疏伤痕和跨块连通片。[背包](modules/inventory/README.md)支持堆栈转移和多物品批量增减。[空间数学](modules/math/README.md)提供双精度向量、对数螺线、四元数、归一化和旋转。
+**当前可用**　[建造](modules/building/README.md)支持定长选料与拼接、接头吸附、占位检查、改建和蓝图批量放置。[结构破坏](modules/destruction/README.md)计算构件与接头耐久、有向支撑、简化分载和连锁脱落。[体素](modules/voxel/README.md)支持分块、批量编辑、范围命中、稀疏伤痕和跨块连通片。[背包](modules/inventory/README.md)支持堆栈转移、多物品批量增减和多格整理。[空间数学](modules/math/README.md)提供双精度向量、对数螺线、四元数、归一化和旋转。静态 AABB 空间索引、包围盒相交、线段与球体求交、点到盒距离、凸多边形裁剪与差集、有向面积和形心已实现，待验证。
 
 [合成](modules/crafting/README.md)、[装备](modules/equipment/README.md)和[属性](modules/attributes/README.md)可以组合制作、换装和属性预览。[资源](modules/resource/README.md)、[技能](modules/skill/README.md)、[任务](modules/quest/README.md)、[经济](modules/economy/README.md)和[掉落](modules/loot/README.md)提供采集、学习、交付、报价及整数票号抽样。星球分区仍在规划中。
 
@@ -18,7 +18,7 @@
 cmake -P build.cmake
 ```
 
-[脚本](build.cmake)每次从空目录配置并编译全部模块，运行 CTest，通过后更新本平台唯一的全量 Release 包。Windows x64 使用 `out/Win64/Release`，Linux 使用 `out/Linux/Release`。构建和测试失败时保留原包。
+[脚本](build.cmake)默认构建全部模块。首次编译后复用 `build/gt/`，只编译有变化的文件及受影响的依赖。每次运行 CTest，通过后原地更新本平台唯一的全量 Release 包。Windows x64 使用 `out/Win64/Release`，Linux 使用 `out/Linux/Release`。构建和测试失败时保留原包。
 
 日常构建无需 Python。其他验证按需运行。
 
@@ -28,11 +28,11 @@ cmake -P build.cmake
 | 用 Debug 验证 | `cmake -DCONFIG=Debug -P build.cmake` |
 | 加跑[安装包示例](examples/README.md) | `cmake -DEXAMPLES=ON -P build.cmake` |
 | 加跑示例、[独立对照和计时](tests/verification/README.md)（需 Python 3） | `cmake -DEXAMPLES=ON -DVERIFY=ON -P build.cmake` |
-| 验证构建参数切换、失败清理和同目录重装 | `cmake -P tests/build_regression.cmake` |
+| 验证增量编译、参数切换、失败保护和同目录重装 | `cmake -P tests/build_regression.cmake` |
 
 `ONLY`、关闭部分模块或使用非 Release 配置时只做临时验证，不更新正式包。示例和对照使用本次编译的临时安装包，也必须通过才会更新正式包。可在 `-P` 前加 `-DCMAKE_TOOLCHAIN_FILE=绝对路径` 指定工具链。
 
-日常构建和独立回归分别使用 `build/gt/` 和 `build/gt-test/`，结束后自动清理。异常中断后，下次运行同一脚本会清理带标记的临时工作区。请勿在这两处存放手写文件。两个入口共用一个零字节的 `build/.gametools.lock`，防止同时运行。脚本不归档日志、缓存或旧版本，不清扫已有的其他构建目录和安装包。
+切换模块时沿用同一份缓存。更换工具链、生成器、编译参数或构建配置时，脚本会在原目录重建缓存。临时安装包和独立回归目录 `build/gt-test/` 用完即清理。两个入口共用 `build/.gametools.lock` 防止同时运行。请勿在脚本管理的目录中存放手写文件。脚本不创建版本备份，也不清理其他构建目录。
 
 ## 按需接入
 
@@ -88,19 +88,19 @@ flowchart TD
 
 | 模块 | 计算范围 | 状态 |
 | --- | --- | --- |
-| [空间数学](modules/math/README.md) | 坐标、向量与四元数 | 对数螺线、归一化和向量旋转已实现 |
-| [背包](modules/inventory/README.md) | 单堆栈转移、容量与堆叠规则 | 堆栈转移和批量增减已实现 |
-| [合成与生产](modules/crafting/README.md) | 汇总需求、产出和缺料 | 已实现 |
+| [空间数学](modules/math/README.md) | 坐标、向量、四元数与空间几何 | 对数螺线、归一化、向量旋转、包围盒、线段与球体求交和静态空间索引已实现 |
+| [背包](modules/inventory/README.md) | 堆栈转移、批量增减、拆合堆、整理和缩容搬迁 | 已实现 |
+| [合成与生产](modules/crafting/README.md) | 配方用量、工单快照、完工、返料和领取 | 已实现 |
 | [属性](modules/attributes/README.md) | 合并固定值与基点修正，限幅 | 已实现 |
 | [装备](modules/equipment/README.md) | 检查冲突槽位并列出卸装实例 | 已实现 |
-| [战斗](modules/combat/README.md) | 命中、混合伤害与护盾、治疗、防御反应、攻击有效段 | 已实现 |
+| [战斗](modules/combat/README.md) | 命中、混合伤害与护盾、治疗、防御反应、攻击有效段、弹匣与换弹 | 已实现 |
 | [资源](modules/resource/README.md) | 有限采集与耗尽刷新 | 已实现 |
 | [技能](modules/skill/README.md) | 学习与释放条件、成本和等待时间 | 已实现 |
 | [任务](modules/quest/README.md) | 接单、累计、达标和交单 | 已实现 |
-| [经济与交易](modules/economy/README.md) | 整单报价、费用与余额检查 | 已实现 |
+| [经济与交易](modules/economy/README.md) | 钱包收支、整单报价、费用与双边结算 | 已实现 |
 | [掉落](modules/loot/README.md) | 权重总和与整数票号选择 | 已实现 |
-| [动作](modules/action/README.md) | 组间互斥、优先级打断、时间线、输入缓存和快照回退 | 已实现 |
-| [建造](modules/building/README.md) | 单件与批量施工计划 | 已实现姿态生成、接头容量、替换、拆除和蓝图配对 |
+| [动作](modules/action/README.md) | 组间互斥、优先级打断、时间线、输入缓存、快照回退、连招与蓄力 | 已实现 |
+| [建造](modules/building/README.md) | 单件与批量施工计划 | 已实现选料、拼接、整组预占、姿态生成、接头容量、替换、拆除和蓝图配对 |
 | [结构破坏](modules/destruction/README.md) | 耐久、支撑和脱落分组 | 已实现无向连通索引、有向衰减、整数分载及超载迭代 |
 | [体素](modules/voxel/README.md) | 分块、局部编辑与连通性 | 已实现批量差量、六面连通、球柱选格与受损格映射 |
 | [星球](modules/planet/README.md) | 球面坐标与地表分区 | 规划 |

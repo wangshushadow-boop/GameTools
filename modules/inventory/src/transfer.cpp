@@ -3,6 +3,11 @@
 
 namespace gametools::inventory {
 
+std::int32_t select_quantity(std::int32_t total, std::int64_t requested, std::int32_t reserve) noexcept {
+    if (reserve < 0 || total <= reserve) return 0;
+    return static_cast<std::int32_t>(std::clamp<std::int64_t>(requested, 1, total - reserve));
+}
+
 TransferPlan plan_transfer(std::int32_t source, std::int32_t destination,
                            std::int32_t capacity, std::int32_t requested,
                            TransferPolicy policy) noexcept {

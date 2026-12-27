@@ -42,21 +42,11 @@ void print_input(Strike strike, Vitals before) {
 }
 
 void strikes() {
-    int count = 0, legacy = 0;
+    int count = 0;
     auto test = [&](Strike strike, Vitals v, int block, bool valid = true) {
         const auto expected = valid ? reference(strike, v, block)
                                     : StrikeResult{HitStatus::InvalidInput, 0, 0, 0, v, false, false};
-        bool match = resolve_strike(strike, v, block) == expected;
-        if (strike.parts.size() == 1 && !strike.parts[0].penetration && !block && !v.shield) {
-            const auto p = strike.parts[0];
-            const auto old = resolve_hit(p.attack, p.defense, strike.critical, strike.critical_bp,
-                                         p.resistance_bp, v.hp);
-            match = match && old.status == expected.status && old.damage == expected.damage &&
-                    old.applied == expected.applied && old.hp_after == expected.after.hp &&
-                    old.downed_now == expected.downed_now;
-            ++legacy;
-        }
-        if (!match) {
+        if (resolve_strike(strike, v, block) != expected) {
             std::cerr << "F1 #" << count << " block_bp=" << block;
             print_input(strike, v);
             std::exit(EXIT_FAILURE);
@@ -86,8 +76,8 @@ void strikes() {
     test({limit, true, 100000}, {INT32_MAX, INT32_MAX}, 0);
     limit.back().penetration = -1;
     test({limit}, {3, 2}, 10000, false);
-    std::cout << "F1 grid=" << grid << " legacy=" << legacy << " extra=" << count - grid << '\n';
-    if (grid != 72000 || legacy != 1200) std::exit(EXIT_FAILURE);
+    std::cout << "F1 grid=" << grid << " extra=" << count - grid << '\n';
+    if (grid != 72000) std::exit(EXIT_FAILURE);
 }
 
 void healing() {

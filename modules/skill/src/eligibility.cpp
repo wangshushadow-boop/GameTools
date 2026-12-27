@@ -2,13 +2,10 @@
 
 namespace gametools::skill {
 
-LearnResult check_learn(bool known, bool prerequisites_met, std::int64_t price,
-                        std::int64_t balance) noexcept {
-    if (price < 0 || balance < 0) return {LearnStatus::InvalidInput, 0};
-    if (known) return {LearnStatus::AlreadyKnown, 0};
-    if (!prerequisites_met) return {LearnStatus::MissingPrerequisites, 0};
-    if (balance < price) return {LearnStatus::InsufficientFunds, 0};
-    return {LearnStatus::Success, price};
+LearnStatus check_learn(bool known, bool prerequisites_met, std::int64_t price) noexcept {
+    if (price < 0) return LearnStatus::InvalidInput;
+    if (known) return LearnStatus::AlreadyKnown;
+    return prerequisites_met ? LearnStatus::Success : LearnStatus::MissingPrerequisites;
 }
 
 CastResult check_cast(bool known, bool blocked, std::int32_t available, std::int32_t cost,

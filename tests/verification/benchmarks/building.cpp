@@ -2,6 +2,7 @@
 #include <gametools/building/batch.hpp>
 #include <gametools/building/replacement.hpp>
 #include <gametools/building/snap.hpp>
+#include <gametools/building/stock.hpp>
 #include <cstdio>
 #include <numeric>
 
@@ -71,5 +72,16 @@ int main() {
     const auto ready = [&](const BatchPlan& plan) {
         return plan.status == BatchStatus::Success && plan.parts == parts && plan.joints == joints;
     };
-    return time_plan("B4 occupied=256 parts=32 joints=31", batch, ready);
+    if (int error = time_plan("B4 occupied=256 parts=32 joints=31", batch, ready)) return error;
+
+    constexpr std::int32_t lengths[]{1, 5, 10, 20}, counts[]{10, 4, 2, 1};
+    std::array<std::int32_t, 4> used{};
+    const auto span = [&] {
+        int matches = 0;
+        for (int i = 0; i < 128; ++i)
+            if (plan_stock_span({lengths, counts}, {0, 30}, 8, used) && used[2] == 1 && used[3] == 1)
+                ++matches;
+        return matches;
+    };
+    return time_plan("stock calls=128", span, [](int n) { return n == 128; });
 }

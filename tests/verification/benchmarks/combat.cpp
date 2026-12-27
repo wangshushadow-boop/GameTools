@@ -30,12 +30,6 @@ void profile(const char* name, std::size_t size, Operation op, std::int64_t expe
 
 int main() {
     std::printf("warmup=%d samples=%d calls_per_sample=%d\n", benchmark::warmup, benchmark::samples, calls);
-    // 与 bench.p01 一样，普通命中 60、暴击 90，交替输入。
-    profile("hit", 1, [](int i) {
-        const auto hit = resolve_hit(100, 20, i % 2 == 0, 15000, 2500, 100);
-        return hit.status == HitStatus::Success ? hit.applied : -1;
-    }, calls * 75);
-
     std::array<DamagePart, 16> parts;
     parts.fill({100, 25, 5, 2500});
     for (const std::size_t n : {1u, 4u, 16u}) {

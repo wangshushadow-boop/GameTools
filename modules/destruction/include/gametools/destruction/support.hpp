@@ -30,4 +30,14 @@ struct SupportResult {
     std::span<const NodeId> nodes, std::span<const NodeId> anchors,
     std::span<const Connection> connections, std::span<const ConnectionId> broken = {});
 
+struct IsolationPlan {
+    SupportStatus status;
+    std::vector<ConnectionId> cuts;
+    std::vector<std::vector<NodeId>> groups;
+};
+
+// 切断目标的全部接头，保留目标本身。断边按输入顺序返回，分组顺序与支撑分析一致。
+[[nodiscard]] IsolationPlan isolate_node(std::span<const NodeId> nodes,
+                                         std::span<const Connection> connections, NodeId target);
+
 } // namespace gametools::destruction

@@ -10,6 +10,7 @@
 | B2 端点和姿态 | [match_sockets](include/gametools/building/socket.hpp)、[generate_poses](include/gametools/building/snap.hpp) | [接头](tests/socket_test.cpp)、[姿态](tests/snap_test.cpp) |
 | B3 改建和拆除 | [plan_replacement、plan_removal](include/gametools/building/replacement.hpp) | [改建](tests/replacement_test.cpp) |
 | B4 批量建造 | [plan_batch](include/gametools/building/batch.hpp) | [蓝图](tests/batch_test.cpp) |
+| B5 定长建材选配 | [choose_stock、plan_stock_span、plan_stock_group](include/gametools/building/stock.hpp) | [整根、拼接与整组预占](tests/stock_test.cpp) |
 
 ## B1 单件选位
 
@@ -89,6 +90,18 @@
 非法输入（含自连、重复端点对、重复 ID）优先于缺失引用，再检查批内外槽位冲突，最后按连接 ID 检查位置、类型、方向和双端剩余容量。失败返回空计划。成功按局部编号返回构件，槽位和端点也会排序，连接按 ID 排序并规范两端次序。空批成功。计划保留输入端点初值，提交时根据选中的连接各计一次两端用量。
 
 **提交前复核**　B3 与 B4 只产出候选变更。调用方将变更应用到暂存图，使用 [Destruction](../destruction/README.md) 复核完整结构。悬空闭环可以通过配对检查，仍须因无有效支撑拒绝施工。换件或新增使原结构失稳、超载、缺料或版本变化时丢弃整批。主动拆除允许携带脱落组。逐件按输入顺序调用 B1 会让先放墙还是先放地基影响结果。
+
+## B5 定长建材选配
+
+`StockView` 使用整数格描述规格长度。各档长度为正且严格递增，后一档必须是前一档的整倍数，例如 1、5、10、20。库存按材质分行、规格分列，每格是非负根数。`StockNeed` 的材质和规格下标从 0 开始，需求长度为正，`lock` 默认 −1，指定规格时只允许用该档。
+
+- `choose_stock` 返回本材质能容纳需求的最短整根的规格下标。
+- `plan_stock_span` 优先使用一根。必须拼接时，在正的件数上限内先减少余料，再减少接缝。例如需求 30 格，有 20、10 和两根 5 格料时，选 20 + 10。输出与规格表等长，按规格写入用量，不与输入重叠。失败保留原输出。
+- `plan_stock_group` 按顺序逐件选择整根并预占，返回每件的规格下标与整份剩余库存，不为后续请求回溯换料。任一件缺料、空组或输入无效时返回空值。所有入口均不修改库存。
+
+调用方把实际长度换成所需的整数格数，保留端头余量、接缝位置和几何容差，复核预算后提交。设库存总格数为 N，规格数为 S，组内件数为 K。整根与拼接含输入校验均为 `O(N)`，不分配堆内存。拼接按规格从大到小扫描，无需逐格枚举总长。整组耗时 `O(N + KS)`，返回空间 `O(N + K)`。
+
+2026-12-27 在 Win64、MSVC 19.38、Release 下通过[275,400 组穷举对照](../../tests/verification/checks/stock.cpp)。[四档拼接计时](../../tests/verification/benchmarks/building.cpp)每轮 128 次，整轮中位数 3.5 µs，P95 为 3.6 µs，未观察到堆分配。未计入整组预占或引擎预览。
 
 ## 新增规则的成本与边界
 

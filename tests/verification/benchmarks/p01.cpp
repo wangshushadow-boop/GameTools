@@ -1,6 +1,6 @@
 #include "benchmark.hpp"
 #include <gametools/attributes/value.hpp>
-#include <gametools/combat/damage.hpp>
+#include <gametools/combat/strike.hpp>
 #include <gametools/crafting/recipe.hpp>
 #include <gametools/loot/draw.hpp>
 #include <array>
@@ -79,8 +79,9 @@ int main() {
     }
 
     // 交替暴击和普通攻击，分别造成 90 和 60 点实际伤害。
-    if (!profile("combat", 1, [](int i) {
-        const auto hit = combat::resolve_hit(100, 20, i % 2 == 0, 15000, 2500, 100);
+    const combat::DamagePart parts[]{{100, 20, 0, 2500}};
+    if (!profile("combat", 1, [&](int i) {
+        const auto hit = combat::resolve_strike({parts, i % 2 == 0, 15000}, {100});
         return hit.status == combat::HitStatus::Success ? hit.applied : -1;
     }, calls * 75)) return 4;
     return 0;

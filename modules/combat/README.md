@@ -6,11 +6,11 @@
 
 | 入口 | 适用范围 | 测试 |
 |---|---|---|
-| [resolve_hit](include/gametools/combat/damage.hpp) | 保留 B1R 六参单击，常量时间 | [damage](tests/damage_test.cpp) |
-| [resolve_strike](include/gametools/combat/strike.hpp) | 一次命中的混合伤害、固定穿透、整击格挡和吸盾，按分量数线性计算 | [strike](tests/strike_test.cpp) |
+| [resolve_strike](include/gametools/combat/strike.hpp) | 单分量或混合伤害、固定穿透、整击格挡和吸盾，按分量数线性计算 | [strike](tests/strike_test.cpp) |
 | [resolve_heal](include/gametools/combat/heal.hpp) | 治疗封顶，常量时间 | [heal](tests/heal_test.cpp) |
 | [collect_hit_slices](include/gametools/combat/hit_window.hpp) | 按动作进度求本步有效攻击时段，按窗口数线性计算 | [hit_window](tests/hit_window_test.cpp) |
 | [resolve_contact](include/gametools/combat/contact.hpp) | 加入防御与韧性判定，内部只调用一次 `resolve_strike` | [contact](tests/contact_test.cpp) |
+| [Magazine](include/gametools/combat/magazine.hpp) | `can_reload` 判断有缺口且有备弹，`auto_reload` 额外要求空匣。`use` 开火或开始换弹，完成换弹时用最新快照调用 `finish_reload` 扣备弹 | [magazine](tests/magazine_test.cpp) |
 
 ## 使用示例
 
@@ -34,7 +34,7 @@ const auto result = resolve_contact(strike, before, defender, impact);
 生命、盾、攻击、防御、穿透、治疗、体力、成本和韧性值均为非负 32 位有符号整数。`full_bp` 表示一倍，等于 10000 基点。抗性和格挡减免在 [0, 10000]，暴击倍率在 [10000, 100000]。未暴击时仍校验倍率。负值、越界和非法末项均拒绝整击。检查 `HitStatus`，拒绝时差量和事件为零，原始状态逐字段返回。
 
 1. 游戏按自身伤害类型准备 1 至 `max_damage_parts`（16）项。对同一防御口径的攻击来源先用宽整数归并，每次相加如超出 INT32_MAX 就拒绝。全击共享暴击判定。无视防御和抗性可传零防零抗。分量表由调用方持有，`Strike::parts` 只在调用期间借用。
-2. 各项先以固定穿透抵消防御，最低为零。复用旧接口，从攻击中扣除有效防御，最低为零。暴击时乘倍率向下取整，再乘抗性后的比例向下取整。旧接口不单独计算穿透、盾或格挡。
+2. 各项先以固定穿透抵消防御，再从攻击中扣除有效防御，两步结果最低均为零。暴击时乘倍率向下取整，再乘抗性后的比例向下取整。
 3. 用 64 位整数累加每项理论值，再乘剩余格挡比例并取整得到 `damage`。上例两项为 95 和 15，合计 110，格挡一半后为 55。活着时先按盾限幅得到 `absorbed`，余量再按生命限幅得到 `applied`。只有从正值降为零才报告 `shield_broken_now`、`downed_now`。已倒地时保留理论伤害，不扣血或盾。
 4. 治疗要求 `max_hp > 0` 且 `hp <= max_hp`。先按缺失生命限制恢复量再相加。满血、零治疗和倒地时成功但恢复零。回盾与复活由游戏处理。
 

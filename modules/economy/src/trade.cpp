@@ -3,6 +3,13 @@
 
 namespace gametools::economy {
 
+BalancePlan plan_balance(std::int64_t balance, std::int64_t delta) noexcept {
+    if (balance < 0) return {TradeStatus::InvalidInput, balance};
+    if (delta < -balance) return {TradeStatus::InsufficientFunds, balance};
+    if (delta > INT64_MAX - balance) return {TradeStatus::Overflow, balance};
+    return {TradeStatus::Success, balance + delta};
+}
+
 Quote quote(std::int64_t unit_price, std::int32_t quantity, std::int32_t fee_bp) noexcept {
     constexpr std::int32_t scale = 10000;
     if (unit_price < 0 || quantity <= 0 || fee_bp < 0 || fee_bp > scale) {
@@ -25,14 +32,11 @@ Settlement plan_settlement(std::int64_t unit_price, std::int32_t quantity,
     }
     const auto order = quote(unit_price, quantity, fee_bp);
     if (order.status != TradeStatus::Success) return {order.status, order, buyer_balance, seller_balance};
-    std::int64_t seller_after;
-    if (!SafeAdd(seller_balance, order.seller_gets, seller_after)) {
-        return {TradeStatus::Overflow, order, buyer_balance, seller_balance};
-    }
-    if (buyer_balance < order.buyer_pays) {
-        return {TradeStatus::InsufficientFunds, order, buyer_balance, seller_balance};
-    }
-    return {TradeStatus::Success, order, buyer_balance - order.buyer_pays, seller_after};
+    const auto seller = plan_balance(seller_balance, order.seller_gets);
+    if (seller.status != TradeStatus::Success) return {seller.status, order, buyer_balance, seller_balance};
+    const auto buyer = plan_balance(buyer_balance, -order.buyer_pays);
+    if (buyer.status != TradeStatus::Success) return {buyer.status, order, buyer_balance, seller_balance};
+    return {TradeStatus::Success, order, buyer.balance_after, seller.balance_after};
 }
 
 } // namespace gametools::economy

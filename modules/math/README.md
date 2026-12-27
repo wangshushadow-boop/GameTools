@@ -1,8 +1,8 @@
 # 空间数学
 
-[GameTools](../../README.md) · [公开接口](include/gametools/math/space.hpp) · [测试](tests/space_test.cpp)
+[GameTools](../../README.md) · [向量与旋转](include/gametools/math/space.hpp) · [基础几何](include/gametools/math/geometry.hpp) · [空间索引](include/gametools/math/aabb_index.hpp) · [向量测试](tests/space_test.cpp)
 
-模块提供双精度向量、对数螺线、四元数、归一化与向量旋转。调用方负责选择坐标原点、统一局部或世界空间，并在引擎边界转换数据。
+模块提供双精度向量、对数螺线、四元数、归一化、向量旋转、基础几何和静态 AABB 空间索引。调用方负责选择坐标原点、统一局部或世界空间，并在引擎边界转换数据。
 
 ## 坐标与单位
 
@@ -10,7 +10,37 @@
 - `Vec3{x, y, z}` 默认为零向量。`Quat{x, y, z, w}` 的实部为 `w`，默认值 `{0, 0, 0, 1}` 表示恒等旋转。所有分量均为 `double`。
 - 使用右手主动旋转。绕单位轴 `u` 旋转 `θ` 时，四元数的向量部为 `u * sin(θ / 2)`，实部为 `cos(θ / 2)`。例如绕 +Y 旋转 π/2，前方 (0, 0, −1) 转向左方 (−1, 0, 0)。
 
-## 接口与失败条件
+## 基础几何
+
+[`geometry.hpp`](include/gametools/math/geometry.hpp) 的输入按三轴顺序排列，同一次计算使用相同的坐标系和长度单位即可。运算不分配堆内存。调用方选择交叠深度阈值，保证距离及其平方在 `double` 可表示的尺度内。见[几何边界用例](tests/geometry_test.cpp)。
+
+- `Aabb::valid()` 要求所有分量有限且各轴下界不超过上界。`intersects(other)` 将面、棱和顶点接触视作相交。平面、线段或点也可作为查询盒。
+- `volume_intersection(other, min_depth)` 返回交集盒，要求三轴重叠长度都严格大于非负阈值。阈值默认零，仅接触时返回空值。
+- `distance_squared(point)` 返回点到盒的最短距离平方。盒内及边界为零，非法输入返回正无穷。
+- `segment_sphere_entry(center_from_start, unit_direction, length, radius)` 接收球心相对起点的位移和调用方提供的单位方向，返回闭线段上首次接触的距离。起点在球内时返回零，未命中时返回空值。等距目标的优先级由调用方决定。
+
+相交查询遇到无效盒或非有限输入时返回 `false` 或空值。长度、半径和交叠深度阈值必须非负。零长度线段按起点判定，仍须提供单位方向。
+
+## 凸多边形与区域差集
+
+[`polygon.hpp`](include/gametools/math/polygon.hpp) 是 C++20 头文件模板，已实现，待验证。轮廓由按边界顺序排列的有限三维点组成，首点不必重复。可直接用 `std::vector<std::array<double, 3>>`。其他支持下标、遍历和移动的轮廓容器可特化 `polygon_storage` 的 `size` 与 `append`，直接使用原顶点。各点应处于同一坐标系，运算使用调用方编译单元的浮点选项。
+
+- `clip_halfspace` 原地保留满足 `dot(normal, p) <= limit` 的半空间。可同时将另一侧写入独立轮廓。容差带内的点由两侧共享，边跨过整个容差带才插入交点。使用单位法线时，容差采用坐标长度单位。
+- `signed_area` 沿单位法线计算有向投影面积，可同时输出三维形心。调换绕序改变面积符号，投影面积为零时形心置零。
+- `subtract_convex` 从一组正向凸片中扣除正向凸裁片，逐边保留外侧片。交集面积未超过阈值时保留原轮廓。返回值为裁片自身超过阈值的投影面积，区域已空或重叠时也能独立统计该裁片。无效参数、反向和零面积裁片返回零。
+
+距离容差、最小投影面积和最短投影边长平方分别传入。重复点不产生边。非零短边默认阻止本次扣减，避免遗漏半平面后切掉无关区域。仅在确实需要按剩余边界裁剪时使用 `ShortEdges::Skip`。见[裁剪、形心与差集用例](tests/polygon_test.cpp)。
+
+## 静态 AABB 空间索引
+
+[`AabbIndex`](include/gametools/math/aabb_index.hpp) 与基础几何共用 `Aabb` 和闭区间相交判断。建树和查询入口验证输入，树内遍历只比较边界。
+
+- `AabbIndex(std::move(boxes))` 接管盒数组，`index[i]` 按原下标读取。跳过坐标非有限或任一轴上下界倒置的盒，其余下标保持不变。输入超过 `INT32_MAX` 个盒时不建树。
+- `index.region()` 返回有效盒的总包围盒，空树返回 `std::nullopt`。`box.expanded(margin)` 将各轴两端向外扩展指定距离。
+- `index.find(query, hits, before)` 清空并复用 `hits`，按升序写入小于 `before` 的所有命中原下标。省略上界时查询全部，查询盒无效时结果为空。并发只读查询各自提供输出数组。
+- `index.reserved_bytes()` 统计盒、下标和树节点数组的预留内存，不含调用方的输出数组。见[逐盒扫描对照用例](tests/aabb_index_test.cpp)。
+
+## 向量与旋转
 
 `logarithmic_spiral_at_radius(r, r0, growth, phase)` 在 XY 平面上返回 `Vec2{r cos θ, r sin θ}`，其中 `θ = phase + ln(r / r0) / growth`，从 +X 轴逆时针计弧度。两个半径使用相同单位，均须大于零。增长率可正可负，不能为零。相位默认为零。参数或角度非有限时返回 `std::nullopt`。采样位置和间隔由调用方决定。见[螺线测试](tests/spiral_test.cpp)。
 
@@ -18,7 +48,7 @@
 
 `rotate(Quat, Vec3)` 先归一化四元数，再旋转向量并保留长度。零向量可以旋转。四元数无效、向量输入或计算结果含非有限分量时返回 `std::nullopt`。所有计算按值传入和返回，无共享状态。
 
-数学实现和边界测试单独使用精确浮点选项，调用方和其他模块可继续启用快速浮点优化。若绕过 CMake 直接编译源码，建议为 `space.cpp` 指定 `-fno-fast-math` 或 MSVC 的 `/fp:precise`。快速模式下实现额外检查 IEEE 754 指数位，避免编译器跳过非有限值检查。
+数学实现和边界测试单独使用精确浮点选项，调用方和其他模块可继续启用快速浮点优化。若绕过 CMake 直接编译源码，建议为本模块的实现文件指定 `-fno-fast-math` 或 MSVC 的 `/fp:precise`。快速模式下 `space.cpp` 额外检查 IEEE 754 指数位，避免编译器跳过非有限值检查。
 
 ## 在调用方换算坐标
 

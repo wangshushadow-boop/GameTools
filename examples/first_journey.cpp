@@ -15,9 +15,10 @@ int main() {
     Counts bag{}, limits{10, 10, 1, 1, 1};
     std::int64_t balance = 0;
     const auto settle = [&](Counts delta, std::int64_t change) {
-        if (change < -balance || change > INT64_MAX - balance ||
+        const auto wallet = economy::plan_balance(balance, change);
+        if (wallet.status != economy::TradeStatus::Success ||
             inventory::apply_batch(bag, delta, limits) != inventory::BatchStatus::Success) return false;
-        balance += change;
+        balance = wallet.balance_after;
         return true;
     };
     auto task = advance(1, {}, {EventKind::Accept});
@@ -43,9 +44,10 @@ int main() {
     if (sale.status != economy::TradeStatus::Success || buy.status != economy::TradeStatus::Success ||
         !settle({0, -2}, sale.seller_gets) || balance != 120) return 5;
     if (!settle({0, 0, 1}, -buy.buyer_pays) || settle({0, 0, 1}, -buy.buyer_pays) || balance != 110) return 6;
-    auto lesson = skill::check_learn(false, true, 10, balance);
-    if (lesson.status != skill::LearnStatus::Success || !settle({}, -lesson.debit) || balance != 100 ||
-        skill::check_learn(true, true, 10, balance).debit) return 7;
+    constexpr std::int64_t price = 10;
+    if (skill::check_learn(false, true, price) != skill::LearnStatus::Success ||
+        !settle({}, -price) || balance != 100 ||
+        skill::check_learn(true, true, price) != skill::LearnStatus::AlreadyKnown) return 7;
     if (!settle({}, -100) || settle({}, -100) || balance != 0) return 8;
     if (!settle({-2, 0, -1}, 0) || !settle({-4}, 0) || bag != Counts{2, 1}) return 9;
     using namespace crafting;

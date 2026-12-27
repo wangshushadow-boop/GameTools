@@ -54,7 +54,21 @@ function(build_and_test source dir)
 endfunction()
 
 unset(ENV{DESTDIR})
-gametools_temporary(gt)
+# CMake 只在首次配置时读取部分环境变量。模块开关每次显式传入，可共用缓存。
+set(inputs "${root}|${CMAKE_COMMAND}|${CMAKE_VERSION}|${options}")
+foreach(name CMAKE_GENERATOR CMAKE_GENERATOR_PLATFORM CMAKE_GENERATOR_TOOLSET
+             CMAKE_TOOLCHAIN_FILE CXX CXXFLAGS LDFLAGS CL _CL_)
+    string(APPEND inputs "\n${name}=$ENV{${name}}")
+endforeach()
+if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
+    set(CMAKE_TOOLCHAIN_FILE "$ENV{CMAKE_TOOLCHAIN_FILE}")
+endif()
+if(EXISTS "${CMAKE_TOOLCHAIN_FILE}" AND NOT IS_DIRECTORY "${CMAKE_TOOLCHAIN_FILE}")
+    file(SHA256 "${CMAKE_TOOLCHAIN_FILE}" toolchain_hash)
+    string(APPEND inputs "${toolchain_hash}")
+endif()
+string(SHA256 signature "${inputs}")
+gametools_workspace(gt "${signature}")
 build_and_test("${root}" "${work}/lib" ${modules})
 
 # 先用临时包做可选验证，全部通过才更新正式包。
@@ -67,6 +81,8 @@ if(EXAMPLES OR VERIFY)
     if(VERIFY)
         if(DEFINED Python3_EXECUTABLE)
             list(APPEND options "-DPython3_EXECUTABLE=${Python3_EXECUTABLE}")
+        else()
+            list(APPEND options -UPython3_EXECUTABLE -U_Python3_EXECUTABLE)
         endif()
         # 部分模块只有公开头文件编译检查。
         if(NOT gametools_enabled STREQUAL gametools_modules)
@@ -85,4 +101,4 @@ if(CONFIG STREQUAL "Release" AND NOT DEFINED ONLY AND gametools_enabled STREQUAL
     gametools_run("${CMAKE_COMMAND}" --install "${work}/lib" --config Release
         --prefix "${root}/out/${platform}/Release")
 endif()
-gametools_finish()
+gametools_remove("${cleanup}")
