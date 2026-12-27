@@ -1,6 +1,8 @@
 # 星球
 
-[GameTools](../../README.md) · `GameTools::Planet` · 已实现，待统一构建、测试和计时
+[GameTools](../../README.md) · `GameTools::Planet` · Win64 Release 已验证
+
+[球网测试](tests/grid_test.cpp)覆盖 0～7 级细分。[路径测试](tests/path_test.cpp)按四种半径对照赤道短弧解析结果，并检查内外两层包围盒。[球面测试](tests/sphere_test.cpp)覆盖极小非零夹角，防止对叉积直接平方导致下溢。定位计时见[安装包验证](../../tests/verification/README.md)。
 
 球面上的位置用方向表示。星球局部坐标以星心为原点，右手系，长度用米。`Point` 为按 X、Y、Z 排列的 `std::array<double, 3>`。方向无需预先归一化。零方向、非有限输入、非正半径和无法表示的结果返回 `std::nullopt`。
 

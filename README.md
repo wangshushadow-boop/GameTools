@@ -6,7 +6,7 @@
 
 [合成](modules/crafting/README.md)、[装备](modules/equipment/README.md)和[属性](modules/attributes/README.md)可以组合制作、换装和属性预览。[资源](modules/resource/README.md)、[技能](modules/skill/README.md)、[任务](modules/quest/README.md)、[经济](modules/economy/README.md)和[掉落](modules/loot/README.md)提供采集、学习、交付、报价及整数票号抽样。
 
-**待统一验证**　[星球](modules/planet/README.md)提供球面路径、局部坐标和三角分区。[地貌](modules/terrain/README.md)提供空间路径、地表起伏、三维密度和有限范围挖填。两者可独立启用，也可用[空间索引筛选山脊](examples/planet_ridge.cpp)。
+[星球](modules/planet/README.md)提供球面路径、局部坐标和三角分区。[地貌](modules/terrain/README.md)提供空间路径、地表起伏、三维密度和有限范围挖填。两者可独立启用，也可用[空间索引筛选山脊](examples/planet_ridge.cpp)。Win64 Release 已通过单元、安装包示例和[独立对照与计时](tests/verification/README.md)，覆盖 0～7 级球网、球面短弧及八块交界的密度一致性。
 
 [战斗](modules/combat/README.md)按输入快照计算混合伤害、穿透、护盾、治疗、格挡、招架、破防和削韧，并给出本步有效攻击时段。用[调参预览](examples/README.md#战斗调参和回放)比较窗口与消耗，用[双目标回放](examples/combat_sequence.cpp)验证多段命中和打断。
 

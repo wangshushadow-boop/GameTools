@@ -1,6 +1,8 @@
 # 地貌
 
-[GameTools](../../README.md) · `GameTools::Terrain` · 已实现，待统一构建、测试和计时
+[GameTools](../../README.md) · `GameTools::Terrain` · Win64 Release 已验证
+
+[密度测试](tests/field_test.cpp)对照八块交界处的直接采样与按影响范围筛选后的挖填结果，包含重复边界点。24 米区块及法线邻点的采样计时见[安装包验证](../../tests/verification/README.md)。
 
 坐标和距离用米，`Point` 为按 X、Y、Z 排列的 `std::array<double, 3>`。游戏决定地貌路径、参数和叠加顺序。模块不保存状态，也不依赖球面网格。
 
