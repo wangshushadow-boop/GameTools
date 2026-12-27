@@ -11,6 +11,8 @@
 | B3 改建和拆除 | [plan_replacement、plan_removal](include/gametools/building/replacement.hpp) | [改建](tests/replacement_test.cpp) |
 | B4 批量建造 | [plan_batch](include/gametools/building/batch.hpp) | [蓝图](tests/batch_test.cpp) |
 | B5 定长建材选配 | [choose_stock、plan_stock_span、plan_stock_group](include/gametools/building/stock.hpp) | [整根、拼接与整组预占](tests/stock_test.cpp) |
+| B6 拖建阵列 | [plan_pattern](include/gametools/building/pattern.hpp) | [锁轴、偏移与件数预算](tests/pattern_test.cpp) |
+| B7 层级组合 | [assembly.hpp](include/gametools/building/assembly.hpp) | [层级与组合编辑](tests/assembly_test.cpp) |
 
 ## B1 单件选位
 
@@ -102,6 +104,31 @@
 调用方把实际长度换成所需的整数格数，保留端头余量、接缝位置和几何容差，复核预算后提交。设库存总格数为 N，规格数为 S，组内件数为 K。整根与拼接含输入校验均为 `O(N)`，不分配堆内存。拼接按规格从大到小扫描，无需逐格枚举总长。整组耗时 `O(N + KS)`，返回空间 `O(N + K)`。
 
 2026-12-27 在 Win64、MSVC 19.38、Release 下通过[275,400 组穷举对照](../../tests/verification/checks/stock.cpp)。[四档拼接计时](../../tests/verification/benchmarks/building.cpp)每轮 128 次，整轮中位数 3.5 µs，P95 为 3.6 µs，未观察到堆分配。未计入整组预占或引擎预览。
+
+## B6 拖建阵列
+
+`plan_pattern(end_u, end_v, layers, line, limits)` 以起点为零格，接收平面内已取整的有符号末格。线模式保留绝对值较大的分量，平局保留 U。面模式取包含首尾的矩形，增加层数即可叠成立体阵列。
+
+`PatternLimits` 指定总件数上限、每格件数（默认 1）和单层宽深上限。层数和各项限额均须为正。超限或参数非法时 `count` 为零，仍返回锁轴后的末格。成功时 `count` 是格数，按下标 `[0, count)` 读取相对格偏移，U 最快、V 次之、层号从零递增。例如末格 (−2, 1) 叠两层共 12 格，每格 3 件需要 36 件预算。
+
+调用方负责投影取整、选择叠层方向、按步幅换算位置以及后续碰撞、支撑和扣料。规划和读取单格均为常数时间，无堆分配。Win64 Release 单元测试已通过，尚未测量预览耗时。
+
+## B7 蓝图层级与组合编辑
+
+`AssemblyView` 保存零件数量和各组的父编号、成员视图。调用期间不得修改成员数组。组和零件分别从 1 连续编号，0 为隐式根。父组必须先于子组，每件最多归属一个直接父组，独立件属于根。空叶组、重复成员和越界引用均非法。分组不代表结构支撑。
+
+| 调用 | 结果 |
+| --- | --- |
+| `valid_assembly`、`index_assembly` | 核对结构、件数、组数及展开路径总预算。索引独立保存直属关系，可在确定实例编号后用 `expand` 逐件输出从根到所属组的路径。 |
+| `valid_assembly_path`、`capture_assembly` | 路径首项为调用方定义的实例编号，后续组号严格递增。空路径代表独立件。重存同一实例时跳过共同首项，混合实例时按首次出现顺序分别成组。 |
+| `direct_group`、`assembly_members` | 在已有设计中查直属组，或按升序列出给定子树的所有零件。 |
+| `group_parts`、`ungroup` | 在最低公共父组下成组。跨子组只能收编完整子树，部分选中返回 `Conflict`。拆组把直属件和子组交还父级。 |
+| `project_assembly` | 按保留件列表重编号并清除空分支。提取指定子树时，所选组成为隐式根。 |
+| `compose_assembly` | 追加新组或在目标组首件处替换整组，输出分组和每个新位置对应的原件或子设计件编号。替换按裁剪后的最终层级检查预算。 |
+
+每个零件的展开预算包含一个实例编号和全部祖先组号。采集时还检查输入路径总长度，多实例合并需另计新根。编辑计划只输出新分组，失败不改输入。调用方按编号映射处理姿态、支点和外部引用，复核碰撞后再提交。
+
+层级遍历使用循环。校验和索引构造耗时与零件、组和成员条目总数成正比。展开只复用一条路径缓冲，回调需在返回前取走所需数据。Win64 Release 单元测试已通过，尚未测量游戏预览开销。
 
 ## 新增规则的成本与边界
 

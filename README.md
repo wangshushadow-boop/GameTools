@@ -2,7 +2,7 @@
 
 面向多款游戏的纯 C++20 静态库。模块接收普通数据，计算规则或算法结果。游戏项目管理引擎对象、网络权限、状态提交与存档。
 
-**当前可用**　[建造](modules/building/README.md)支持定长选料与拼接、接头吸附、占位检查、改建和蓝图批量放置。[结构破坏](modules/destruction/README.md)计算构件与接头耐久、有向支撑、简化分载和连锁脱落。[体素](modules/voxel/README.md)支持分块、批量编辑、范围命中、稀疏伤痕和跨块连通片。[背包](modules/inventory/README.md)支持堆栈转移、多物品批量增减和多格整理。[空间数学](modules/math/README.md)提供双精度向量、对数螺线、四元数、归一化和旋转。静态 AABB 空间索引、包围盒相交、线段与球体求交、点到盒距离、凸多边形裁剪与差集、有向面积和形心已实现，待验证。
+**当前可用**　[建造](modules/building/README.md)支持定长选料与拼接、接头吸附、占位检查、改建、蓝图批量放置、拖建阵列和层级组合编辑。[结构破坏](modules/destruction/README.md)计算构件与接头耐久、有向支撑、简化分载和连锁脱落。[体素](modules/voxel/README.md)支持分块、批量编辑、范围命中、稀疏伤痕和跨块连通片。[背包](modules/inventory/README.md)支持堆栈转移、多物品批量增减和多格整理。[空间数学](modules/math/README.md)提供双精度向量、对数螺线、四元数、归一化和旋转。静态 AABB 空间索引、包围盒相交、线段与球体求交、点到盒距离、凸多边形裁剪与差集、有向面积和形心、[有向包围盒与接触几何](modules/math/README.md#有向包围盒与接触几何)已通过 Win64 Release 单元测试。
 
 [合成](modules/crafting/README.md)、[装备](modules/equipment/README.md)和[属性](modules/attributes/README.md)可以组合制作、换装和属性预览。[资源](modules/resource/README.md)、[技能](modules/skill/README.md)、[任务](modules/quest/README.md)、[经济](modules/economy/README.md)和[掉落](modules/loot/README.md)提供采集、学习、交付、报价及整数票号抽样。星球分区仍在规划中。
 
@@ -88,7 +88,7 @@ flowchart TD
 
 | 模块 | 计算范围 | 状态 |
 | --- | --- | --- |
-| [空间数学](modules/math/README.md) | 坐标、向量、四元数与空间几何 | 对数螺线、归一化、向量旋转、包围盒、线段与球体求交和静态空间索引已实现 |
+| [空间数学](modules/math/README.md) | 坐标、向量、四元数与空间几何 | 对数螺线、归一化、向量旋转、轴对齐与有向包围盒、凸面接触、线段与球体求交和静态空间索引已实现 |
 | [背包](modules/inventory/README.md) | 堆栈转移、批量增减、拆合堆、整理和缩容搬迁 | 已实现 |
 | [合成与生产](modules/crafting/README.md) | 配方用量、工单快照、完工、返料和领取 | 已实现 |
 | [属性](modules/attributes/README.md) | 合并固定值与基点修正，限幅 | 已实现 |
@@ -100,7 +100,7 @@ flowchart TD
 | [经济与交易](modules/economy/README.md) | 钱包收支、整单报价、费用与双边结算 | 已实现 |
 | [掉落](modules/loot/README.md) | 权重总和与整数票号选择 | 已实现 |
 | [动作](modules/action/README.md) | 组间互斥、优先级打断、时间线、输入缓存、快照回退、连招与蓄力 | 已实现 |
-| [建造](modules/building/README.md) | 单件与批量施工计划 | 已实现选料、拼接、整组预占、姿态生成、接头容量、替换、拆除和蓝图配对 |
+| [建造](modules/building/README.md) | 单件与批量施工计划 | 已实现选料、拼接、整组预占、姿态生成、接头容量、替换、拆除、蓝图配对、拖建阵列和层级组合编辑 |
 | [结构破坏](modules/destruction/README.md) | 耐久、支撑和脱落分组 | 已实现无向连通索引、有向衰减、整数分载及超载迭代 |
 | [体素](modules/voxel/README.md) | 分块、局部编辑与连通性 | 已实现批量差量、六面连通、球柱选格与受损格映射 |
 | [星球](modules/planet/README.md) | 球面坐标与地表分区 | 规划 |

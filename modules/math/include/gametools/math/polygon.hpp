@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include <utility>
 #include <vector>
@@ -27,6 +28,11 @@ inline bool nonnegative(double x) { return x >= 0 && std::isfinite(x); }
 template<class P> bool valid_normal(const P& n) {
     const double d = dot(n,n);
     return d > 0 && std::isfinite(d);
+}
+template<class P> double length(const P& v) { return std::sqrt(dot(v,v)); }
+template<class P> void normalize(P& v, double squared) {
+    const double scale = 1./std::sqrt(squared);
+    for (int d = 0; d < 3; ++d) v[d] *= scale;
 }
 } // namespace polygon_detail
 
@@ -83,6 +89,88 @@ template<class Ring, class P>
     return area;
 }
 
+// 单位外法线与按右手定则绕行的平面凸轮廓。
+template<class P, class Ring = std::vector<P>>
+struct ConvexFace {
+    P normal{0.,0.,0.};
+    Ring loop;
+
+    // 仅检查投影是否在边界内，点到平面的距离由调用方另行约束。
+    [[nodiscard]] bool contains_projection(const P& point, double tolerance) const {
+        using namespace polygon_detail;
+        const auto count = polygon_storage<Ring>::size(loop);
+        if (count < 3 || !valid_normal(normal) || !nonnegative(tolerance)) return false;
+        auto prev = loop[count-1];
+        for (const auto& p : loop) {
+            const auto out = cross(delta(p,prev),normal);
+            if (!(dot(delta(point,prev),out) <= tolerance*length(out))) return false;
+            prev = p;
+        }
+        return true;
+    }
+};
+
+// 两个相向凸面共面时，按第一个面的绕序返回交集。面积下限由调用方决定。
+template<class P, class Ring>
+[[nodiscard]] Ring intersect_opposed_faces(const ConvexFace<P,Ring>& a, const ConvexFace<P,Ring>& b,
+                                          double normal_slack, double plane_tolerance,
+                                          double clip_epsilon, double min_edge_squared) {
+    using namespace polygon_detail;
+    using Storage = polygon_storage<Ring>;
+    if (!(normal_slack >= 0 && normal_slack < 1) || !(dot(a.normal,b.normal) <= -1.+normal_slack) ||
+        !nonnegative(plane_tolerance) || !nonnegative(clip_epsilon) || !nonnegative(min_edge_squared)) return {};
+    const auto count = Storage::size(b.loop);
+    if (Storage::size(a.loop) < 3 || count < 3 || !valid_normal(a.normal) || !valid_normal(b.normal)) return {};
+    const double plane = dot(a.normal,a.loop[0]);
+    for (const auto& p : b.loop)
+        if (!(std::abs(dot(a.normal,p)-plane) <= plane_tolerance)) return {};
+
+    auto result = a.loop;
+    auto prev = b.loop[count-1];
+    for (const auto& p : b.loop) {
+        auto out = cross(delta(p,prev),b.normal);
+        prev = p;
+        const double squared = dot(out,out);
+        if (squared == 0 || squared < min_edge_squared) continue;
+        normalize(out,squared);
+        clip_halfspace(result,out,dot(out,p),clip_epsilon);
+        if (Storage::size(result) < 3) return {};
+    }
+    return result;
+}
+
+// 三维轮廓共用一段正长度的边。两端到直线的距离允许等于容差，投影重叠长度必须严格大于容差。
+template<class Ring>
+[[nodiscard]] bool share_edge(const Ring& a, const Ring& b, double tolerance, double min_edge_squared) {
+    using namespace polygon_detail;
+    using Storage = polygon_storage<Ring>;
+    const auto na = Storage::size(a), nb = Storage::size(b);
+    if (na < 3 || nb < 3 || !nonnegative(tolerance) || !nonnegative(min_edge_squared)) return false;
+    auto x = a[na-1];
+    for (const auto& y : a) {
+        auto axis = delta(y,x);
+        const double squared = dot(axis,axis);
+        if (squared > 0 && squared >= min_edge_squared) {
+            const double extent = std::sqrt(squared);
+            normalize(axis,squared);
+            auto u = delta(b[nb-1],x);
+            bool on_line = length(cross(u,axis)) <= tolerance;
+            for (const auto& point : b) {
+                const auto v = delta(point,x);
+                const bool next_on_line = length(cross(v,axis)) <= tolerance;
+                if (on_line && next_on_line) {
+                    const double p = dot(u,axis), q = dot(v,axis);
+                    if (std::min(extent,std::max(p,q))-std::max(0.,std::min(p,q)) > tolerance) return true;
+                }
+                u = v;
+                on_line = next_on_line;
+            }
+        }
+        x = y;
+    }
+    return false;
+}
+
 // 短边默认使本次扣减无效。明确允许省略约束时，仅用其余边的半平面裁剪。
 enum class ShortEdges { Reject, Skip };
 
@@ -112,8 +200,7 @@ double subtract_convex(std::vector<Ring>& regions, const Ring& cutter, P normal,
             if (squared > 0 && short_edges == ShortEdges::Reject) return area;
             continue;
         }
-        const double scale = 1./std::sqrt(squared);
-        for (int d = 0; d < 3; ++d) axis[d] *= scale;
+        normalize(axis,squared);
         planes.push_back({axis,dot(axis,p)});
     }
     if (planes.empty()) return area;

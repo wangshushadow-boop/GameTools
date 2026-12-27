@@ -23,13 +23,26 @@
 
 ## 凸多边形与区域差集
 
-[`polygon.hpp`](include/gametools/math/polygon.hpp) 是 C++20 头文件模板，已实现，待验证。轮廓由按边界顺序排列的有限三维点组成，首点不必重复。可直接用 `std::vector<std::array<double, 3>>`。其他支持下标、遍历和移动的轮廓容器可特化 `polygon_storage` 的 `size` 与 `append`，直接使用原顶点。各点应处于同一坐标系，运算使用调用方编译单元的浮点选项。
+[`polygon.hpp`](include/gametools/math/polygon.hpp) 是 C++20 头文件模板，已通过 Win64 Release 单元测试。轮廓由按边界顺序排列的有限三维点组成，首点不必重复。可直接用 `std::vector<std::array<double, 3>>`。其他支持下标、遍历和移动的轮廓容器可特化 `polygon_storage` 的 `size` 与 `append`，直接使用原顶点。各点应处于同一坐标系，运算使用调用方编译单元的浮点选项。
 
 - `clip_halfspace` 原地保留满足 `dot(normal, p) <= limit` 的半空间。可同时将另一侧写入独立轮廓。容差带内的点由两侧共享，边跨过整个容差带才插入交点。使用单位法线时，容差采用坐标长度单位。
 - `signed_area` 沿单位法线计算有向投影面积，可同时输出三维形心。调换绕序改变面积符号，投影面积为零时形心置零。
 - `subtract_convex` 从一组正向凸片中扣除正向凸裁片，逐边保留外侧片。交集面积未超过阈值时保留原轮廓。返回值为裁片自身超过阈值的投影面积，区域已空或重叠时也能独立统计该裁片。无效参数、反向和零面积裁片返回零。
 
 距离容差、最小投影面积和最短投影边长平方分别传入。重复点不产生边。非零短边默认阻止本次扣减，避免遗漏半平面后切掉无关区域。仅在确实需要按剩余边界裁剪时使用 `ShortEdges::Skip`。见[裁剪、形心与差集用例](tests/polygon_test.cpp)。
+
+## 有向包围盒与接触几何
+
+[`obb.hpp`](include/gametools/math/obb.hpp) 和 [`polygon.hpp`](include/gametools/math/polygon.hpp) 提供 C++20 模板，已通过 Win64 Release 单元测试。见[有向盒与接触边界用例](tests/obb_test.cpp)。几何量使用同一坐标系和长度单位，容差由调用方指定。
+
+- `Obb<>(low, high)` 从局部上下界构造实体。非有限坐标、倒置或零厚度得到空盒。默认点为 `std::array<double,3>`，轮廓为点向量。自定义轮廓需支持按四个顶点初始化和 `polygon_storage`。用 `transform(position, direction)` 同时变换顶点和外法线，两个映射使用相同的刚体旋转，只有顶点加平移。`faces()` 按局部 −X、+X、−Y、+Y、−Z、+Z 返回六个只读面。
+- `penetrates(other, tolerance, min_axis_squared)` 用六条面法线和九条边叉积检查穿插。轴长平方不超过阈值时跳过该轴，阈值范围为 `[0,1)`。任一有效轴上，一盒的投影上界小于等于另一盒下界加距离容差，就没有穿插。
+- `intersection_bounds(other, epsilon)` 双向裁剪六个面，返回实际交集顶点的轴对齐包围盒。仅接触时也可能返回零厚度边界。需要正体积时先调用 `penetrates`。`clip(loop, epsilon)` 原地保留盒内的凸轮廓。`axis_rectangle<Ring>(low, high, axis, level, positive)` 按指定轴、位置和法线朝向生成截面，法向允许零厚度。
+- `ConvexFace` 由单位外法线和按右手定则绕行的凸轮廓组成。`contains_projection` 检查点的投影是否在轮廓内或距边界不超过容差，点到面距离另行判断。
+- `intersect_opposed_faces` 要求两法线点积不超过 `-1 + normal_slack`，且第二个面的所有顶点到第一个平面的距离均不超过容差。沿第二个面的各边裁剪第一个面，保留第一个面的绕序。使用 `signed_area` 筛选所需面积。
+- `share_edge` 检查一条边的两端到另一条边所在直线的距离，再判断投影重叠长度是否严格大于容差。仅角点相遇时返回 `false`。共边和相向面裁剪都跳过零长边及长度平方小于阈值的参考边。
+
+上述计算沿用调用方编译单元的浮点选项。可复用变换后的六个面和调用方的内联轮廓存储。本次未测量高频查询耗时。
 
 ## 静态 AABB 空间索引
 
