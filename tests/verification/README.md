@@ -4,7 +4,7 @@
 
 ## 运行
 
-在仓库根目录运行 `cmake -DVERIFY=ON -P build.cmake`，即可在常规构建和测试后运行 11 项对照和 13 项计时。加上 `-DEXAMPLES=ON` 可一并运行[安装包示例](../../examples/README.md)。仅验证战斗模块时可运行 `cmake -DONLY=Combat -DVERIFY=ON -P build.cmake`，缺少依赖的项目会跳过。脚本保留增量编译缓存，结束后清理临时安装包。
+在仓库根目录运行 `cmake -DVERIFY=ON -P build.cmake`，即可在常规构建和测试后运行独立对照和计时。加上 `-DEXAMPLES=ON` 可一并运行[安装包示例](../../examples/README.md)。仅验证战斗模块时可运行 `cmake -DONLY=Combat -DVERIFY=ON -P build.cmake`，缺少依赖的项目会跳过。脚本保留增量编译缓存，结束后清理临时安装包。
 
 常规构建无需 Python。B1 距离和 V1 的参考数据由 Python 3 标准库生成，只写入构建目录。
 
@@ -43,6 +43,8 @@ ctest --test-dir build/verification/out -C Release -V --no-tests=error
 [计时程序](benchmarks/)各自独立链接，按同一[测量方法](benchmarks/benchmark.hpp)预热 32 轮、计时 501 轮，报告中位数和 P95。每轮核对输出，输入重置、核对和结果销毁都在计时区间外。另跑一轮统计本线程普通 `operator new`，返回结果仍存活时已释放的分配计为临时分配。该指标不包含栈空间或专用分配器。
 
 CTest 串行运行各项计时。比较性能时使用相同机器、编译器、配置和输入，留意输出中每轮调用次数与单位。耗时随环境波动，测试只检查结果正确性。
+
+[bench.planet](benchmarks/planet.cpp) 在 Planet 和 Terrain 都安装时启用。每轮分别测 4、6 级球网的 512 次面心定位，以及一个 24 米区块含差分邻点的 27³ 次密度、路径和挖洞组合采样。区块计时逐点计算，不含建网、网格提取、引擎碰撞与同步。
 
 [bench.slots](benchmarks/slots.cpp) 在占满的 35 格背包中交替替换两种材料，保留其他六种材料的拆堆。每轮调整 128 次，耗时按单次报告。
 

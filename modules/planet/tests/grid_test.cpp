@@ -7,7 +7,7 @@ using namespace gametools::planet;
 
 int main() {
     if (SphereGrid::build(SphereGrid::max_subdivisions + 1)) return 1;
-    for (unsigned level = 0; level <= 2; ++level) {
+    for (unsigned level = 0; level <= SphereGrid::max_subdivisions; ++level) {
         const auto grid = SphereGrid::build(level);
         const auto copy = SphereGrid::build(level);
         if (!grid || !copy) return 1;
@@ -37,6 +37,17 @@ int main() {
 
         // 取各面的第一条边，检查共边中点的面号与两个共用顶点的权重。
         for (std::size_t i = 0; i < faces.size(); ++i) {
+            // 从已知权重构造面内方向，反查应得到原面和原权重。
+            Point inside{};
+            constexpr Point weights{.125, .25, .625};
+            for (int j = 0; j < 3; ++j)
+                for (int k = 0; k < 3; ++k)
+                    inside[k] += points[faces[i][j]][k] * weights[j];
+            const auto interior = grid->locate(inside);
+            if (!interior || interior->triangle != i) return 1;
+            for (int k = 0; k < 3; ++k)
+                if (std::abs(interior->weights[k] - weights[k]) > 1e-12) return 1;
+
             const auto a = faces[i][0], b = faces[i][1];
             Point middle{};
             for (int k = 0; k < 3; ++k) middle[k] = points[a][k] + points[b][k];

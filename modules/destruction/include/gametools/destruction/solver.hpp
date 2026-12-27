@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <gametools/destruction/collapse.hpp>
 #include <memory>
 

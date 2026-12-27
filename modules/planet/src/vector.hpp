@@ -34,7 +34,9 @@ inline double length(Point a) noexcept {
 }
 
 inline double angle(Point a, Point b) noexcept {
-    return std::atan2(length(cross(a, b)), dot(a, b));
+    // 两方向很近时，叉积的平方可能下溢，但角度和换算后的弧长仍可表示。
+    const auto [x, y, z] = cross(a, b);
+    return std::atan2(std::hypot(x, y, z), dot(a, b));
 }
 
 } // namespace gametools::planet::detail

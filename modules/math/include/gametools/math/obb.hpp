@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <gametools/math/geometry.hpp>
 #include <gametools/math/polygon.hpp>
 #include <limits>

@@ -5,7 +5,37 @@
 
 using namespace gametools::planet;
 
+// 赤道短弧的最近点与查询方向同经度，距离等于纬度绝对值乘半径。
+// 验证内外采样层的整条带，包括跨越 ±π 的路径。
+static bool check_equator(double radius) {
+    constexpr double width = 6;
+    const RadialRange layers{radius - 16, radius + 16};
+    const auto at = [](double lon, double lat) -> Point {
+        return {std::cos(lon) * std::cos(lat), std::sin(lon) * std::cos(lat), std::sin(lat)};
+    };
+    for (double start : {-1., .4, 2.5, 4.}) {
+        const Point line[] = {at(start, 0), at(start + 1, 0)};
+        const auto box = path_bounds(line, radius, width, layers);
+        if (!box) return false;
+        for (int i = 0; i <= 64; ++i) {
+            const double t = i / 64.;
+            for (double d : {-width, -1., 0., 1., width}) {
+                const auto p = at(start + t, d / radius);
+                const auto hit = closest_on_path(p, line, radius);
+                if (!hit || std::abs(hit->distance - std::abs(d)) > 1e-12 ||
+                    std::abs(hit->t - t) > 1e-12) return false;
+                for (double r : {layers.inner, layers.outer})
+                    for (int k = 0; k < 3; ++k)
+                        if (r * p[k] < box->min[k] || r * p[k] > box->max[k]) return false;
+            }
+        }
+    }
+    return true;
+}
+
 int main() {
+    for (double radius : {100., 200., 250., 300.})
+        if (!check_equator(radius)) return 1;
     const auto near = [](double a, double b) { return std::abs(a - b) < 1e-12; };
     const Point x{1, 0, 0}, y{0, 1, 0}, west{-1, 0, 0};
     const Point ridge[] = {x, x, y};

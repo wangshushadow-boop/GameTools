@@ -23,6 +23,7 @@ int main() {
     check(radial_direction({0, 1e-250, 0}) == y, __LINE__);
     check(radial_direction({1e250, 0, 0}) == x, __LINE__);
     check(arc_length(x, {2, 0, 0}, 100) == 0, __LINE__);
+    check(near(arc_length(x, {1, 1e-200, 0}, 1e200), 1.), __LINE__);
     check(near(arc_length(x, west, 100), 100 * std::numbers::pi), __LINE__);
     check(!arc_length(x, y, 0) && !arc_length(x, y, inf), __LINE__);
 

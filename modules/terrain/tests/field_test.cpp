@@ -1,8 +1,45 @@
 #include <gametools/terrain/field.hpp>
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <limits>
 
 using namespace gametools::terrain;
+
+// 八个相邻区块共享 (-24,0,0)。直洞的插值带先恰好接触共享面，再退至面外。
+// 将按区块筛选后的结果与不使用包围盒、直接计算轴向胶囊的结果逐点对照。
+static bool check_corner(double axis_x, Brush brush) {
+    const Point axis[] = {{axis_x, 0, -4}, {axis_x, 0, 4}};
+    const BrushRange range{2.5, 1.75};
+    const auto box = brush_bounds(axis, range);
+    if (!box) return false;
+    for (int block = 0; block < 8; ++block) {
+        const Point lo{block & 1 ? -24. : -48., block & 2 ? 0. : -24., block & 4 ? 0. : -24.};
+        bool intersects = true;
+        for (int k = 0; k < 3; ++k)
+            intersects &= lo[k] <= box->max[k] && lo[k] + 24 >= box->min[k];
+        for (int x = 0; x <= 24; ++x)
+        for (int y = 0; y <= 24; ++y)
+        for (int z = 0; z <= 24; ++z) {
+            const Point p{lo[0] + x, lo[1] + y, lo[2] + z};
+            const double before = brush == Brush::Dig ? -6. : 6.;
+            double actual = before;
+            if (intersects) {
+                const auto hit = closest_on_path(p, axis);
+                if (!hit) return false;
+                const auto result = apply_brush(before, hit->distance, range, brush);
+                if (!result) return false;
+                actual = *result;
+            }
+            const double dx = p[0] - axis_x, dz = std::max(0., std::abs(p[2]) - 4.);
+            const double d2 = dx * dx + p[1] * p[1] + dz * dz;
+            const double expected = d2 > 4.25 * 4.25 ? before :
+                (brush == Brush::Dig ? 2.5 - std::sqrt(d2) : std::sqrt(d2) - 2.5);
+            if (std::abs(expected - actual) > 1e-12) return false;
+        }
+    }
+    return true;
+}
 
 int main() {
     int failures = 0;
@@ -14,6 +51,10 @@ int main() {
     };
     constexpr double nan = std::numeric_limits<double>::quiet_NaN();
     const Point p{-24, 3, 0};
+    for (const auto brush : {Brush::Dig, Brush::Fill}) {
+        check(check_corner(-28.25, brush), __LINE__);
+        check(check_corner(-28.5, brush), __LINE__);
+    }
 
     check(falloff(0, 4) == 1 && falloff(2, 4, -8) == -4, __LINE__);
     check(falloff(4, 4) == 0 && falloff(5, 4) == 0, __LINE__);

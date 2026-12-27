@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <gametools/terrain/path.hpp>
 #include <optional>
 #include <span>
