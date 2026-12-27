@@ -203,7 +203,7 @@ StabilityResult detail::Graph::propagate(bool fold) {
         if (loss && !nodes[from].attachment && u.hops + 1 == v.hops &&
             u.remaining >= *loss && u.remaining - *loss == v.remaining) {
             result.paths.push_back({edges[i].id, u.node, v.node});
-            paths.push_back({from, to, i});
+            if (!fold) paths.push_back({from, to, i});
         }
     };
     result.edge_ids.reserve(edges.size());

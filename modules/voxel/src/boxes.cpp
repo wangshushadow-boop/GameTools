@@ -4,32 +4,48 @@
 
 namespace gametools::voxel {
 
+// 外层已验证完整区域。非零材料只在回填的临时数组上写入，遇重叠时整份丢弃。
+static std::optional<std::size_t> write_box(const Region& region, const Coord& last,
+    std::span<MaterialId> cells, const Region& box, MaterialId material) noexcept {
+    if (!detail::region_volume(box.extent)) return std::nullopt;
+    const auto end = detail::last_cell(box);
+    if (!end || !detail::contains_cell(region, last, box.origin) ||
+        !detail::contains_cell(region, last, *end)) return std::nullopt;
+    const auto row = static_cast<std::size_t>(region.extent[0]);
+    const auto plane = row * static_cast<std::size_t>(region.extent[1]);
+    const auto start = detail::cell_index(region, box.origin);
+    std::size_t changed = 0;
+    for (std::int64_t z = 0; z < box.extent[2]; ++z) {
+        for (std::int64_t y = 0; y < box.extent[1]; ++y) {
+            auto i = start + static_cast<std::size_t>(z)*plane + static_cast<std::size_t>(y)*row;
+            for (std::int64_t x = 0; x < box.extent[0]; ++x, ++i) {
+                if (material && cells[i]) return std::nullopt;
+                changed += cells[i] != material;
+                cells[i] = material;
+            }
+        }
+    }
+    return changed;
+}
+
 std::optional<std::vector<MaterialId>> rasterize_boxes(
     Region region, std::span<const MaterialBox> boxes, std::size_t max_cells) {
     const auto volume = detail::region_volume(region.extent);
     if (!volume || *volume > max_cells || *volume > std::vector<MaterialId>().max_size()) return std::nullopt;
     const auto last = detail::last_cell(region);
     if (!last) return std::nullopt;
-    const auto row = static_cast<std::size_t>(region.extent[0]);
-    const auto plane = row * static_cast<std::size_t>(region.extent[1]);
     std::vector<MaterialId> cells(*volume);
     for (const auto& [box, material] : boxes) {
-        if (!material || !detail::region_volume(box.extent)) return std::nullopt;
-        const auto end = detail::last_cell(box);
-        if (!end || !detail::contains_cell(region, *last, box.origin) ||
-            !detail::contains_cell(region, *last, *end)) return std::nullopt;
-        const auto start = detail::cell_index(region, box.origin);
-        for (std::int64_t z = 0; z < box.extent[2]; ++z) {
-            for (std::int64_t y = 0; y < box.extent[1]; ++y) {
-                auto i = start + static_cast<std::size_t>(z)*plane + static_cast<std::size_t>(y)*row;
-                for (std::int64_t x = 0; x < box.extent[0]; ++x, ++i) {
-                    if (cells[i]) return std::nullopt;
-                    cells[i] = material;
-                }
-            }
-        }
+        if (!material || !write_box(region, *last, cells, box, material)) return std::nullopt;
     }
     return cells;
+}
+
+std::optional<std::size_t> clear_box(Region region, std::span<MaterialId> materials, Region box) noexcept {
+    if (detail::region_volume(region.extent) != materials.size()) return std::nullopt;
+    const auto last = detail::last_cell(region);
+    if (!last) return std::nullopt;
+    return write_box(region, *last, materials, box, 0);
 }
 
 std::optional<std::vector<MaterialBox>> merge_material_boxes(

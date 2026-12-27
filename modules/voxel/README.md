@@ -9,7 +9,7 @@
 | V3 六面连通片 | [`<gametools/voxel/components.hpp>`](include/gametools/voxel/components.hpp) | [测试](tests/components_test.cpp) · [示例](../../examples/components.cpp) |
 | V4 范围选格 | [`<gametools/voxel/footprint.hpp>`](include/gametools/voxel/footprint.hpp) | [测试](tests/footprint_test.cpp) · [独立对照](../../tests/verification/checks/v4.cpp) |
 | V5 稀疏伤痕 | [`<gametools/voxel/cell_damage.hpp>`](include/gametools/voxel/cell_damage.hpp) | [测试](tests/cell_damage_test.cpp) · [战损示例](../../examples/siege_wall.cpp) |
-| V6 材料盒与材料格互转 | [`<gametools/voxel/boxes.hpp>`](include/gametools/voxel/boxes.hpp) | 已实现，待统一验证 |
+| V6 材料盒与材料格互转、整盒清除 | [`<gametools/voxel/boxes.hpp>`](include/gametools/voxel/boxes.hpp) | 已实现，待统一验证 |
 
 ## 坐标与索引
 
@@ -132,6 +132,7 @@
 每次只处理一个构件的完整 `Region`。调用方选择格原点与步长，先确认实体、切口和材料边界可精确表示。不同实例分别处理，避免相邻且同材质的两个构件被合并。
 
 - `rasterize_boxes(region, boxes, max_cells)` 在分配前检查区域体积上限。每个 `MaterialBox` 含整数区域和非零材料号。未覆盖格为 0，同材质重叠也拒绝。
+- `clear_box(region, materials, box)` 原地清除完全位于区域内的正尺寸子盒，返回实际清除的实心格数。全为空格或重复清除返回 0。调用方先裁剪刀盒，无体积交集时跳过调用。设子盒含 K 格，清除耗时 O(K)，额外空间 O(1)，不生成差量和刷新块。需要逐格差量时使用 V2。
 - `merge_material_boxes(region, materials)` 按 X 最快的线性顺序寻找首个未处理实心格，沿 X 扩展，再沿 Y 纳入整行、沿 Z 纳入整层。仅合并未使用的同材质格，遇孔洞停止。输出顺序确定，不保证盒数最少或恢复原分盒顺序。
 - 非法尺寸、末格溢出、越界、超预算或输入长度不符返回 `std::nullopt`，不改输入。合法区域内没有材料时，全零数组和空盒列表可相互转换。对合并结果再次回填，逐格对比可检查材料与占据是否保留。
 

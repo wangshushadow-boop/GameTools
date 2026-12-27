@@ -8,13 +8,14 @@ std::size_t detail::LoadWorkspace::reserved_bytes() const noexcept {
 }
 
 LoadResult detail::LoadWorkspace::solve(const StabilityResult& stability, const std::vector<NodeLoad>& loads,
-                                        const std::vector<EdgeCapacity>& capacities, std::span<const PathIndex> indices) {
+                                        const std::vector<EdgeCapacity>& capacities, const std::vector<PathIndex>* indices) {
     const auto& states = stability.states;
     const auto& paths = stability.paths;
     const auto& ids = stability.edge_ids;
-    if (stability.status != StabilityStatus::Success || !sorted_unique(states, &StabilityState::node) ||
-        !sorted_unique(ids, std::identity{}) || !sorted_unique(paths, &SupportPath::edge) ||
-        (!indices.empty() && indices.size() != paths.size()))
+    if (stability.status != StabilityStatus::Success || (indices && indices->size() != paths.size()))
+        return {LoadStatus::InvalidInput};
+    if (!indices && (!sorted_unique(states, &StabilityState::node) || !sorted_unique(ids, std::identity{}) ||
+                     !sorted_unique(paths, &SupportPath::edge)))
         return {LoadStatus::InvalidInput};
     std::size_t depth = 0;
     for (const auto& state : states) {
@@ -30,11 +31,10 @@ LoadResult detail::LoadWorkspace::solve(const StabilityResult& stability, const 
     for (std::size_t i = paths.size(); i-- > 0;) {
         const auto& path = paths[i];
         if (path.upstream == path.downstream) return {LoadStatus::InvalidInput};
-        const auto [up, down, edge] = indices.empty()
-            ? PathIndex{index_of(states, path.upstream, &StabilityState::node),
-                        index_of(states, path.downstream, &StabilityState::node),
-                        index_of(capacities, path.edge, &EdgeCapacity::edge)}
-            : indices[i];
+        const auto [up, down, edge] = indices ? (*indices)[i] : PathIndex{
+            index_of(states, path.upstream, &StabilityState::node),
+            index_of(states, path.downstream, &StabilityState::node),
+            index_of(capacities, path.edge, &EdgeCapacity::edge)};
         if (up >= states.size() || down >= states.size() || edge >= capacities.size()) {
             missing = true;
             continue;
@@ -46,8 +46,10 @@ LoadResult detail::LoadWorkspace::solve(const StabilityResult& stability, const 
         rows[down].first = i;
         ++rows[down].count;
     }
-    if (missing || !std::ranges::equal(states, loads, {}, &StabilityState::node, &NodeLoad::node) ||
-        !std::ranges::equal(ids, capacities, {}, std::identity{}, &EdgeCapacity::edge))
+    if (missing || states.size() != loads.size() || ids.size() != capacities.size())
+        return {LoadStatus::MissingReference};
+    if (!indices && (!std::ranges::equal(states, loads, {}, &StabilityState::node, &NodeLoad::node) ||
+                     !std::ranges::equal(ids, capacities, {}, std::identity{}, &EdgeCapacity::edge)))
         return {LoadStatus::MissingReference};
 
     LoadResult result{LoadStatus::Success};
@@ -91,7 +93,7 @@ LoadResult analyze_load(const StabilityResult& stability,
     std::vector<EdgeCapacity> capacities(edges.begin(), edges.end());
     if (!detail::sort_unique(loads, &NodeLoad::node) || !detail::sort_unique(capacities, &EdgeCapacity::edge))
         return {LoadStatus::InvalidInput};
-    return detail::LoadWorkspace{}.solve(stability, loads, capacities, {});
+    return detail::LoadWorkspace{}.solve(stability, loads, capacities);
 }
 
 } // namespace gametools::destruction

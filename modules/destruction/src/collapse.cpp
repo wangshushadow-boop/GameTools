@@ -6,8 +6,8 @@ namespace {
 
 // 优先按已知行号读入，调用方可独立打乱属性表。即将移除的对象同样必须通过校验。
 template<class T, class Row, class Key>
-bool align_rows(std::span<const T> input, std::vector<T>& output, Key key,
-                const std::vector<Row>& rows, const std::vector<std::size_t>& order) {
+StabilityStatus align_rows(std::span<const T> input, std::vector<T>& output, Key key,
+                           const std::vector<Row>& rows, const std::vector<std::size_t>& order) {
     if (input.size() == rows.size()) {
         output.resize(rows.size());
         std::size_t i = 0;
@@ -16,38 +16,40 @@ bool align_rows(std::span<const T> input, std::vector<T>& output, Key key,
             if (item.*key != rows[i].id) break;
             output[i] = item;
         }
-        if (i == rows.size()) return true;
+        if (i == rows.size()) return StabilityStatus::Success;
     }
     output.assign(input.begin(), input.end());
-    return detail::sort_unique(output, key);
+    if (!detail::sort_unique(output, key)) return StabilityStatus::InvalidInput;
+    return std::ranges::equal(rows, output, {}, &Row::id, key)
+        ? StabilityStatus::Success : StabilityStatus::MissingReference;
 }
 
 } // namespace
 
 StabilityStatus detail::Graph::reset(std::span<const Anchor> anchors, std::span<const NodeLoad> weights,
                                      std::span<const EdgeCapacity> limits) {
+    using S = StabilityStatus;
     const auto valid = reset(anchors);
-    if (valid == StabilityStatus::InvalidInput ||
-        !align_rows(weights, loads, &NodeLoad::node, nodes, node_order) ||
-        !align_rows(limits, capacities, &EdgeCapacity::edge, edges, edge_order)) return StabilityStatus::InvalidInput;
-    if (!std::ranges::equal(nodes, loads, {}, &StabilityNode::id, &NodeLoad::node) ||
-        !std::ranges::equal(edges, capacities, {}, &StabilityEdge::id, &EdgeCapacity::edge))
-        return StabilityStatus::MissingReference;
-    return valid;
+    if (valid == S::InvalidInput) return valid;
+    // 即使发现缺失引用，也要检查后续表的重复定义。输入错误优先。
+    const auto weight_status = align_rows(weights, loads, &NodeLoad::node, nodes, node_order);
+    if (weight_status == S::InvalidInput) return weight_status;
+    const auto limit_status = align_rows(limits, capacities, &EdgeCapacity::edge, edges, edge_order);
+    if (limit_status != S::Success) return limit_status;
+    return weight_status != S::Success ? weight_status : valid;
 }
 
 StructureCheck detail::Graph::pass(bool preview) {
     ++stats.passes;
-    StructureCheck full{propagate(false)};
-    if (!preview || full.support.detached_groups.empty())
-        full.load = work.solve(full.support, loads, capacities, paths);
-    if (compare_branches) {
-        // 对照沿用同一轮的活动图，在恢复全部成员后按 ID 独立分载。只保留当前轮明细。
-        StructureCheck trial{propagate(true)};
-        if (!preview || trial.support.detached_groups.empty())
-            trial.load = work.solve(trial.support, loads, capacities, {});
-        if (trial != full) ++stats.differences;
-    }
+    const auto calculate = [&](bool fold) {
+        StructureCheck result{propagate(fold)};
+        // 正式路径沿用本轮下标。对照恢复全部成员后按 ID 独立分载。
+        if (!preview || result.support.detached_groups.empty())
+            result.load = work.solve(result.support, loads, capacities, fold ? nullptr : &paths);
+        return result;
+    };
+    auto full = calculate(false);
+    if (compare_branches && calculate(true) != full) ++stats.differences;
     return full;
 }
 

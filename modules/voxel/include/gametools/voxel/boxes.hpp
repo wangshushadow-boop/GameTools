@@ -15,6 +15,10 @@ struct MaterialBox {
 [[nodiscard]] std::optional<std::vector<MaterialId>> rasterize_boxes(
     Region region, std::span<const MaterialBox> boxes, std::size_t max_cells);
 
+// 在完整材料数组中清空一个正尺寸子盒，返回实际清除的实心格数。越界或输入非法时不写入。
+[[nodiscard]] std::optional<std::size_t> clear_box(
+    Region region, std::span<MaterialId> materials, Region box) noexcept;
+
 // 输入必须覆盖完整区域。按首格下标递增输出，依次沿 X、Y、Z 扩展同材质实心盒。
 [[nodiscard]] std::optional<std::vector<MaterialBox>> merge_material_boxes(
     Region region, std::span<const MaterialId> materials);
