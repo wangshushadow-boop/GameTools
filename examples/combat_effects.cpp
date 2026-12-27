@@ -1,4 +1,5 @@
 #include <gametools/combat/heal.hpp>
+#include <gametools/combat/periodic.hpp>
 #include <gametools/combat/strike.hpp>
 #include <compare>
 #include <cstdint>
@@ -104,6 +105,11 @@ void test_periodic() {
     auto once = start;
     once.due.insert({1500, Apply});
     once.due.insert({2000, Tick, 1, 1, 2});
+    // 不维护事件表时，用施加时刻分割时间轴，已算出的下一跳随刷新保留。
+    const auto before = ticks_before(0, burn.duration_ms, burn.interval_ms, burn.interval_ms, 1500);
+    const auto after = ticks_before(0, 1500 + burn.duration_ms, burn.interval_ms, before.next_ms, 5000);
+    check(before.valid && before.count == 1 && after.valid && after.first_ms == 2000 &&
+          after.count == 3 && after.next_ms == 5000, "刷新前一跳，刷新后三跳");
     auto steps = once;
     once.advance(5000);
     for (int ms = 0; ms < 4500; ms += 100) steps.advance(ms);

@@ -4,7 +4,9 @@
 
 **当前可用**　[建造](modules/building/README.md)支持定长选料与拼接、接头吸附、占位检查、改建、蓝图批量放置、拖建阵列和层级组合编辑。[结构破坏](modules/destruction/README.md)计算构件与接头耐久、有向支撑、简化分载和连锁脱落。[体素](modules/voxel/README.md)支持分块、批量编辑、范围命中、稀疏伤痕和跨块连通片。[背包](modules/inventory/README.md)支持堆栈转移、多物品批量增减和多格整理。[空间数学](modules/math/README.md)提供双精度向量、对数螺线、四元数、归一化和旋转。静态 AABB 空间索引、包围盒相交、线段与球体求交、点到盒距离、凸多边形裁剪与差集、有向面积和形心、[有向包围盒与接触几何](modules/math/README.md#有向包围盒与接触几何)已通过 Win64 Release 单元测试。
 
-[合成](modules/crafting/README.md)、[装备](modules/equipment/README.md)和[属性](modules/attributes/README.md)可以组合制作、换装和属性预览。[资源](modules/resource/README.md)、[技能](modules/skill/README.md)、[任务](modules/quest/README.md)、[经济](modules/economy/README.md)和[掉落](modules/loot/README.md)提供采集、学习、交付、报价及整数票号抽样。星球分区仍在规划中。
+[合成](modules/crafting/README.md)、[装备](modules/equipment/README.md)和[属性](modules/attributes/README.md)可以组合制作、换装和属性预览。[资源](modules/resource/README.md)、[技能](modules/skill/README.md)、[任务](modules/quest/README.md)、[经济](modules/economy/README.md)和[掉落](modules/loot/README.md)提供采集、学习、交付、报价及整数票号抽样。
+
+**待统一验证**　[星球](modules/planet/README.md)提供球面路径、局部坐标和三角分区。[地貌](modules/terrain/README.md)提供空间路径、地表起伏、三维密度和有限范围挖填。两者可独立启用，也可用[空间索引筛选山脊](examples/planet_ridge.cpp)。
 
 [战斗](modules/combat/README.md)按输入快照计算混合伤害、穿透、护盾、治疗、格挡、招架、破防和削韧，并给出本步有效攻击时段。用[调参预览](examples/README.md#战斗调参和回放)比较窗口与消耗，用[双目标回放](examples/combat_sequence.cpp)验证多段命中和打断。
 
@@ -44,6 +46,8 @@ cmake -P build.cmake
 | --- | --- | --- |
 | `GameTools::Inventory` | `GameToolsInventory` | 仅背包 |
 | `GameTools::Math` | `GameToolsMath` | 仅空间数学 |
+| `GameTools::Planet` | `GameToolsPlanet` | 仅球面几何与分区 |
+| `GameTools::Terrain` | `GameToolsTerrain` | 仅地貌与密度运算 |
 | `GameTools::Destruction` | `GameToolsDestruction` | 仅结构破坏 |
 | `GameTools::Building` | `GameToolsBuilding` | 仅建造 |
 | `GameTools::Voxel` | `GameToolsVoxel` | 仅体素 |
@@ -103,7 +107,8 @@ flowchart TD
 | [建造](modules/building/README.md) | 单件与批量施工计划 | 已实现选料、拼接、整组预占、姿态生成、接头容量、替换、拆除、蓝图配对、拖建阵列和层级组合编辑 |
 | [结构破坏](modules/destruction/README.md) | 耐久、支撑和脱落分组 | 无向连通索引、有向衰减、整数分载和超载迭代。有向图复用与单接口分支对照已通过 [D7 回归](modules/destruction/tests/solver_test.cpp) |
 | [体素](modules/voxel/README.md) | 分块、局部编辑与连通性 | 批量差量、六面连通、球柱选格与受损格映射。材料盒与体素格互转、整盒清除已通过 [V6 回归](modules/voxel/tests/boxes_test.cpp) |
-| [星球](modules/planet/README.md) | 球面坐标与地表分区 | 规划 |
+| [星球](modules/planet/README.md) | 球面坐标与地表分区 | 短弧最近点与包围盒、局部基准、切平面、邻接与插值权重已实现，待验证 |
+| [地貌](modules/terrain/README.md) | 地表起伏与三维实体 | 空间折线最近点、平滑衰减、球壳密度、笔刷范围与挖填已实现，待验证 |
 
 ## 模块约定
 

@@ -9,6 +9,7 @@
 | [resolve_strike](include/gametools/combat/strike.hpp) | 单分量或混合伤害、固定穿透、整击格挡和吸盾，按分量数线性计算 | [strike](tests/strike_test.cpp) |
 | [resolve_heal](include/gametools/combat/heal.hpp) | 治疗封顶，常量时间 | [heal](tests/heal_test.cpp) |
 | [collect_hit_slices](include/gametools/combat/hit_window.hpp) | 按动作进度求本步有效攻击时段，按窗口数线性计算 | [hit_window](tests/hit_window_test.cpp) |
+| [ticks_before](include/gametools/combat/periodic.hpp) | 常量时间计算周期效果的到期次数、首跳和下一跳时刻 | [periodic](tests/periodic_test.cpp) |
 | [resolve_contact](include/gametools/combat/contact.hpp) | 加入防御与韧性判定，内部只调用一次 `resolve_strike` | [contact](tests/contact_test.cpp) |
 | [Magazine](include/gametools/combat/magazine.hpp) | `can_reload` 判断有缺口且有备弹，`auto_reload` 额外要求空匣。`use` 开火或开始换弹，完成换弹时用最新快照调用 `finish_reload` 扣备弹 | [magazine](tests/magazine_test.cpp) |
 
@@ -53,6 +54,12 @@ const auto result = resolve_contact(strike, before, defender, impact);
 
 只有韧性从正值降为零时才返回 `poise_broken_now`。冲击量独立于实际扣血，护盾吸收不阻止削韧。无冲击的攻击传零。新倒地优先返回 `Reaction::Down`，其次是破防或本次失衡的 `Stagger`，其他情况为 `None`。硬直时间、霸体和回韧由调用方决定。
 
+## 周期效果
+
+`ticks_before(start_ms, end_ms, interval_ms, next_ms, before_ms)` 使用同一时间轴的非负整数毫秒。起点早于终点，间隔为正，待处理跳点 `next_ms` 须晚于起点。只统计 `[start_ms, end_ms)` 内严格早于 `before_ms` 的跳点。游戏可先处理此前的跳伤，再处理同一毫秒的到期、刷新和跳伤。
+
+例如 `ticks_before(0, 2500, 1000, 1000, 3000)` 返回 1000 和 2000 毫秒两跳，下一跳仍为 3000。即使待处理跳点已达到或越过终点，输入仍合法。无到期跳时 `count` 为零，`first_ms` 与 `next_ms` 保留输入的待处理跳点。非法输入或下一跳溢出时同样不推进，并返回 `valid == false`。游戏负责叠层、计时和逐跳提交，目标失效时停止。
+
 ## 时间线与调参
 
 从 [Action](../action/README.md) 推进前后的相对毫秒构造 `[from_ms,to_ms)`，满足 `0 <= from_ms <= to_ms <= duration_ms`，总时长为正。有效段表可空，最多 UINT32_MAX 项，按开始时间升序。每段是动作范围内的非空左闭右开区间，允许首尾相接。取消窗控制能否打断，攻击有效段控制何时需要检测接触。
@@ -68,6 +75,6 @@ const auto result = resolve_contact(strike, before, defender, impact);
 | 出手、连段间隔、取消和输入缓冲 | 动作时长、`HitWindow`、`action::Window`、输入过期时间 | 原段号、裁剪区间、打断和缓存决策 |
 | 伤害曲线与吸盾 | `DamagePart`、`Strike`、`Vitals` | 理论伤害、吸收、扣血、破盾及倒地 |
 | 招架时长、方向、体力及削韧 | 调用方按时间和方向生成 `Defense`，传入 `Impact` | 防御结果、体力和韧性余量、失衡与主反应 |
-| 持续伤害、叠层与回复 | 调用方的周期和叠层参数，单跳调用伤害或治疗 | 实际扣血、恢复、触发次数 |
+| 持续伤害、叠层与回复 | 用 `ticks_before` 计算跳点，逐跳调用伤害或治疗 | 实际扣血、恢复、触发次数 |
 
-运行 `cmake -DONLY=Combat -P build.cmake` 验证单模块。[安装包示例](../../examples/README.md#战斗调参和回放)包含命令行预览、双目标回放和周期效果。回放及效果时序只在示例中实现。
+运行 `cmake -DONLY=Combat -P build.cmake` 验证单模块。[安装包示例](../../examples/README.md#战斗调参和回放)包含命令行预览、双目标回放和周期效果。
