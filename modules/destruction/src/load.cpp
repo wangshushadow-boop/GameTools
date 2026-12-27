@@ -3,39 +3,48 @@
 
 namespace gametools::destruction {
 
-LoadResult detail::solve_load(const StabilityResult& stability,
-                              const std::vector<NodeLoad>& loads, const std::vector<EdgeCapacity>& capacities) {
+std::size_t detail::LoadWorkspace::reserved_bytes() const noexcept {
+    return links.capacity()*sizeof(Link) + rows.capacity()*sizeof(Row) + levels.capacity()*sizeof(std::size_t);
+}
+
+LoadResult detail::LoadWorkspace::solve(const StabilityResult& stability, const std::vector<NodeLoad>& loads,
+                                        const std::vector<EdgeCapacity>& capacities, std::span<const PathIndex> indices) {
     const auto& states = stability.states;
     const auto& paths = stability.paths;
     const auto& ids = stability.edge_ids;
     if (stability.status != StabilityStatus::Success || !sorted_unique(states, &StabilityState::node) ||
-        !sorted_unique(ids, std::identity{}) || !sorted_unique(paths, &SupportPath::edge))
+        !sorted_unique(ids, std::identity{}) || !sorted_unique(paths, &SupportPath::edge) ||
+        (!indices.empty() && indices.size() != paths.size()))
         return {LoadStatus::InvalidInput};
+    std::size_t depth = 0;
     for (const auto& state : states) {
         if (state.hops >= states.size() || (!state.reachable && (state.hops || state.remaining)))
             return {LoadStatus::InvalidInput};
+        depth = std::max(depth, state.hops);
     }
 
     // 每条最优路径按其下游节点串起。倒序头插保证分余数时按连接 ID 升序遍历。
-    struct Link { std::size_t parent, edge, next; };
-    std::vector<Link> links(paths.size());
-    std::vector<std::size_t> first(states.size(), paths.size()), count(states.size());
+    links.resize(paths.size());
+    rows.assign(states.size(), {paths.size(), 0, 0});
     bool missing = false;
     for (std::size_t i = paths.size(); i-- > 0;) {
         const auto& path = paths[i];
         if (path.upstream == path.downstream) return {LoadStatus::InvalidInput};
-        const auto up = index_of(states, path.upstream, &StabilityState::node);
-        const auto down = index_of(states, path.downstream, &StabilityState::node);
-        const auto edge = index_of(capacities, path.edge, &EdgeCapacity::edge);
-        if (up == states.size() || down == states.size() || edge == capacities.size()) {
+        const auto [up, down, edge] = indices.empty()
+            ? PathIndex{index_of(states, path.upstream, &StabilityState::node),
+                        index_of(states, path.downstream, &StabilityState::node),
+                        index_of(capacities, path.edge, &EdgeCapacity::edge)}
+            : indices[i];
+        if (up >= states.size() || down >= states.size() || edge >= capacities.size()) {
             missing = true;
             continue;
         }
-        if (!states[up].reachable || !states[down].reachable || states[up].hops + 1 != states[down].hops ||
+        if (states[up].node != path.upstream || states[down].node != path.downstream || capacities[edge].edge != path.edge ||
+            !states[up].reachable || !states[down].reachable || states[up].hops + 1 != states[down].hops ||
             states[up].remaining < states[down].remaining) return {LoadStatus::InvalidInput};
-        links[i] = {up, edge, first[down]};
-        first[down] = i;
-        ++count[down];
+        links[i] = {up, edge, rows[down].first};
+        rows[down].first = i;
+        ++rows[down].count;
     }
     if (missing || !std::ranges::equal(states, loads, {}, &StabilityState::node, &NodeLoad::node) ||
         !std::ranges::equal(ids, capacities, {}, std::identity{}, &EdgeCapacity::edge))
@@ -45,20 +54,22 @@ LoadResult detail::solve_load(const StabilityResult& stability,
     result.nodes.reserve(states.size());
     result.edges.reserve(ids.size());
     for (auto edge : ids) result.edges.push_back({edge, 0});
-    std::vector<std::size_t> order;
-    order.reserve(states.size());
+    // 每条路径只向上一跳传力。同跳节点互不依赖，直接分桶后从最深层回传。
+    levels.assign(depth, states.size());
     for (std::size_t i = 0; i < states.size(); ++i) {
         result.nodes.push_back({states[i].node, states[i].reachable ? loads[i].weight : 0});
         if (states[i].hops == 0) continue;
-        if (!count[i]) return {LoadStatus::MissingReference};
-        order.push_back(i);
+        if (!rows[i].count) return {LoadStatus::MissingReference};
+        auto& head = levels[states[i].hops - 1];
+        rows[i].next = head;
+        head = i;
     }
-    std::ranges::sort(order, std::greater{}, [&](auto i) { return states[i].hops; });
-    for (auto i : order) {
+    for (std::size_t h = depth; h-- > 0;)
+    for (auto i = levels[h]; i != states.size(); i = rows[i].next) {
         const auto load = result.nodes[i].load;
-        const auto share = load / count[i];
-        auto remainder = load % count[i];
-        for (auto k = first[i]; k != paths.size(); k = links[k].next) {
+        const auto share = load / rows[i].count;
+        auto remainder = load % rows[i].count;
+        for (auto k = rows[i].first; k != paths.size(); k = links[k].next) {
             const auto part = share + (remainder != 0);
             if (remainder) --remainder;
             auto& upstream = result.nodes[links[k].parent].load;
@@ -80,7 +91,7 @@ LoadResult analyze_load(const StabilityResult& stability,
     std::vector<EdgeCapacity> capacities(edges.begin(), edges.end());
     if (!detail::sort_unique(loads, &NodeLoad::node) || !detail::sort_unique(capacities, &EdgeCapacity::edge))
         return {LoadStatus::InvalidInput};
-    return detail::solve_load(stability, loads, capacities);
+    return detail::LoadWorkspace{}.solve(stability, loads, capacities, {});
 }
 
 } // namespace gametools::destruction
