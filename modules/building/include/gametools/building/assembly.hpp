@@ -55,6 +55,11 @@ struct AssemblyPlan {
 // 校验时记录直属关系。确定实例编号后再按零件顺序展开，不保留输入视图。
 class AssemblyIndex {
 public:
+    // 便于调用方将常驻的成员与父组映射计入设计缓存预算。
+    [[nodiscard]] std::size_t reserved_bytes() const noexcept {
+        return (owners.capacity() + parents.capacity()) * sizeof(AssemblyId);
+    }
+
     // 复用一条路径缓冲。传给 write 的视图只在回调期间有效。
     template<class Write>
     void expand(AssemblyId instance, Write write) const {

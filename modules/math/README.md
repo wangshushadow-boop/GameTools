@@ -48,7 +48,7 @@
 
 [`AabbIndex`](include/gametools/math/aabb_index.hpp) 与基础几何共用 `Aabb` 和闭区间相交判断。建树和查询入口验证输入，树内遍历只比较边界。
 
-- `AabbIndex(std::move(boxes))` 接管盒数组，`index[i]` 按原下标读取。跳过坐标非有限或任一轴上下界倒置的盒，其余下标保持不变。输入超过 `INT32_MAX` 个盒时不建树。
+- `AabbIndex(std::move(boxes))` 接管盒数组，`index[i]` 按原下标读取，`index.size()` 返回原数组长度。查询跳过坐标非有限或任一轴上下界倒置的盒，其余下标保持不变。输入超过 `INT32_MAX` 个盒时不建树。
 - `index.region()` 返回有效盒的总包围盒，空树返回 `std::nullopt`。`box.expanded(margin)` 将各轴两端向外扩展指定距离。
 - `index.find(query, hits, before)` 清空并复用 `hits`，按升序写入小于 `before` 的所有命中原下标。省略上界时查询全部，查询盒无效时结果为空。并发只读查询各自提供输出数组。
 - `index.reserved_bytes()` 统计盒、下标和树节点数组的预留内存，不含调用方的输出数组。见[逐盒扫描对照用例](tests/aabb_index_test.cpp)。

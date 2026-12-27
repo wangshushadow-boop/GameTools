@@ -119,7 +119,7 @@
 
 | 调用 | 结果 |
 | --- | --- |
-| `valid_assembly`、`index_assembly` | 核对结构、件数、组数及展开路径总预算。索引独立保存直属关系，可在确定实例编号后用 `expand` 逐件输出从根到所属组的路径。 |
+| `valid_assembly`、`index_assembly` | 核对结构、件数、组数及展开路径总预算。索引独立保存直属关系，可在确定实例编号后用 `expand` 逐件输出从根到所属组的路径。`reserved_bytes()` 返回成员和父组映射的已分配容量，单位为字节。 |
 | `valid_assembly_path`、`capture_assembly` | 路径首项为调用方定义的实例编号，后续组号严格递增。空路径代表独立件。重存同一实例时跳过共同首项，混合实例时按首次出现顺序分别成组。 |
 | `direct_group`、`assembly_members` | 在已有设计中查直属组，或按升序列出给定子树的所有零件。 |
 | `group_parts`、`ungroup` | 在最低公共父组下成组。跨子组只能收编完整子树，部分选中返回 `Conflict`。拆组把直属件和子组交还父级。 |

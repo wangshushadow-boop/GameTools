@@ -11,6 +11,8 @@ namespace gametools::math {
 class AabbIndex {
 public:
     explicit AabbIndex(std::vector<Aabb> boxes);
+    // 保留原下标，包含未参与查询的无效盒。
+    [[nodiscard]] std::size_t size() const noexcept { return boxes_.size(); }
     [[nodiscard]] const Aabb& operator[](std::size_t i) const noexcept { return boxes_[i]; }
     [[nodiscard]] std::optional<Aabb> region() const noexcept;
     [[nodiscard]] std::size_t reserved_bytes() const noexcept;
