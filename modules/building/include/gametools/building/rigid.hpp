@@ -1,5 +1,5 @@
 #pragma once
-#include <gametools/building/placement.hpp>
+#include <gametools/building/anchors.hpp>
 #include <cstddef>
 #include <optional>
 
@@ -34,7 +34,12 @@ struct MountFace {
     LocalPoint half;
     int side;         // ±1、±2、±3 为宿主局部 X、Y、Z 的正负面。
     LocalPoint hit;   // 宿主局部命中点。
-    LocalPoint seat;  // 宿主局部有效接点，由调用方排除钻损等无效区域。
+    LocalPoint seat;  // 未提供候选时使用的固定接点，由调用方排除钻损等无效区域。
+    // 完整格列与钻损后剩余接点二选一，均为宿主局部坐标。格列与待放件共用格距。
+    const AnchorRow* row{};
+    std::span<const LocalPoint> seats{};
+    // 命中点所在方向还有连续表面时，跨接缝保持跟随，不向本件边缘加速。
+    std::array<bool,3> joined{};
 };
 
 struct FaceAlignment {
@@ -42,16 +47,41 @@ struct FaceAlignment {
     double snap_radius;       // 居中、齐边和端点的吸引半径。
     double tolerance;         // 共面判定的长度容差。
     double grid_epsilon;      // 截短时格心到截面的最小距离。
-    bool first_anchor = false;
-    double score_epsilon{};   // 距离平方差在此范围内时保留先遇到的接点。
+    double score_epsilon{};   // 距离平方差在此范围内时按鼠标位置打破平局。
+    LocalRotation rotation{0,0,0,1}; // 已作用于整个待放组的旋转。
+    std::optional<LocalPoint> grip{}; // 旋转前组包围盒内的归一化抓点，留空自动跟随光标。
 };
 
-// 成员已经旋转到与宿主相同的坐标系。返回应用于每个成员中心的统一平移量。
-[[nodiscard]] std::optional<LocalPoint> align_face(std::span<const PoseMember> members,
-                                                   const MountFace& face, FaceAlignment settings) noexcept;
+struct Grip {
+    LocalPoint point; // 实际选中的合法接点，各轴相对于盒心归一化至 [-1,1]。
+    LocalPoint half;  // 旋转前组包围盒半尺寸。
+};
 
-// 求离支撑面最近的成员，同高时优先选靠近组合中心的实体。法线指向面外。
-[[nodiscard]] std::optional<std::size_t> support_member(std::span<const PoseMember> members,
-                                                       LocalPoint normal, double tolerance) noexcept;
+// 超过此距离才可能向边缘展开，调用方可据此跳过接缝查询。
+[[nodiscard]] inline double slide_start(double host_half, double pitch) noexcept {
+    return host_half * (host_half <= pitch*.5 ? .25 : .5);
+}
+
+// delta 是待放组的期望位移，与单位法线 normal 均在组局部空间。无效输入保留原抓点。
+[[nodiscard]] LocalPoint slide_grip(Grip grip, LocalPoint delta, LocalPoint normal) noexcept;
+
+// 保持成员姿态，仅求统一平移。自动时让整体跟随光标，指定抓点时以该点贴合宿主接点。
+// 成功时可取回宿主局部接点和待放组局部抓点，失败不修改输出。
+[[nodiscard]] std::optional<LocalPoint> align_face(std::span<const PoseMember> members,
+                                                   const MountFace& face, FaceAlignment settings,
+                                                   LocalPoint* matched_seat = nullptr,
+                                                   Grip* matched_grip = nullptr) noexcept;
+
+struct GroundGrip {
+    std::size_t member;
+    LocalPoint offset; // 相对支撑成员中心的切向偏移，自动时为零。
+    Grip grip;
+};
+
+// 在最低一层实体上选择支撑点。同高时自动选靠近组中心的成员，手动选靠近抓点的实体。
+[[nodiscard]] std::optional<GroundGrip> ground_grip(std::span<const PoseMember> members,
+                                                    LocalPoint normal, double tolerance,
+                                                    LocalRotation rotation,
+                                                    std::optional<LocalPoint> grip = {}) noexcept;
 
 } // namespace gametools::building

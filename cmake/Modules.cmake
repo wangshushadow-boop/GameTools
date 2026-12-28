@@ -17,7 +17,7 @@ gametools_module(Planet sphere.cpp grid.cpp path.cpp sampling.cpp drainage.cpp)
 gametools_module(Terrain field.cpp path.cpp)
 gametools_module(Destruction support.cpp topology.cpp damage.cpp stability.cpp footprint.cpp load.cpp collapse.cpp)
 gametools_module(Building placement.cpp socket.cpp snap.cpp replacement.cpp batch.cpp stock.cpp pattern.cpp assembly.cpp
-                         anchors.cpp rigid.cpp poses.cpp)
+                         anchors.cpp rigid.cpp poses.cpp projection.cpp drag.cpp)
 gametools_module(Voxel chunk.cpp edit.cpp components.cpp footprint.cpp cell_damage.cpp boxes.cpp)
 gametools_module(Crafting recipe.cpp order.cpp)
 gametools_module(Attributes value.cpp)
