@@ -48,6 +48,11 @@ foreach(name IN LISTS gametools_enabled)
     install(DIRECTORY "${headers}/" DESTINATION include)
 endforeach()
 
+# 建造只在实现中复用头文件内的旋转运算，独立安装不依赖 Math 归档或公开头。
+if(TARGET GameToolsBuildingObjects)
+    target_include_directories(GameToolsBuildingObjects PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/modules/math/include")
+endif()
+
 # 只让实现文件使用受检运算，不让使用者依赖第三方头文件。
 foreach(name Crafting Attributes Economy Loot)
     if(TARGET GameTools${name}Objects)

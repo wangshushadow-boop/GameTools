@@ -1,4 +1,5 @@
 #include <gametools/math/space.hpp>
+#include <gametools/math/rotation.hpp>
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -29,10 +30,6 @@ bool is_finite(Vec3 v) noexcept {
 
 double max_abs(Vec3 v) noexcept {
     return std::max({std::abs(v.x), std::abs(v.y), std::abs(v.z)});
-}
-
-Vec3 cross(Vec3 a, Vec3 b) noexcept {
-    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 }
 
 constexpr double tiny_limit = std::numeric_limits<double>::min() / std::numeric_limits<double>::epsilon();
@@ -139,14 +136,8 @@ std::optional<Vec3> rotate(Quat rotation, Vec3 v) noexcept {
         v = {v.x / scale, v.y / scale, v.z / scale};
     }
 
-    // 展开 q * (v, 0) * 共轭(q) 的向量部。
-    const Vec3 u{q->x, q->y, q->z};
-    const Vec3 a = cross(u, v);
-    const Vec3 b = cross(u, a);
-    const Vec3 result{
-        (v.x + 2 * (q->w * a.x + b.x)) * scale,
-        (v.y + 2 * (q->w * a.y + b.y)) * scale,
-        (v.z + 2 * (q->w * a.z + b.z)) * scale};
+    const auto rotated = rotate_unit(*q, {v.x, v.y, v.z});
+    const Vec3 result{rotated[0]*scale, rotated[1]*scale, rotated[2]*scale};
     if (!is_finite(result)) {
         return std::nullopt;
     }
