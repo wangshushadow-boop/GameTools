@@ -66,6 +66,38 @@ std::optional<Coord> local_coord(std::int64_t index, std::int64_t size) noexcept
     return Coord{index % size, row % size, z};
 }
 
+std::optional<CoordRange> chunk_samples(Coord chunk, std::int64_t size, std::int64_t halo) noexcept {
+    const auto origin = join_cell({chunk, {}}, size);
+    if (!origin || halo < 0) return std::nullopt;
+    CoordRange result;
+    for (std::size_t axis = 0; axis < chunk.size(); ++axis) {
+        const auto first = (*origin)[axis];
+        if (first < lowest + halo || first > highest - size - halo) return std::nullopt;
+        result.min[axis] = first - halo;
+        result.max[axis] = first + size + halo;
+    }
+    return result;
+}
+
+std::optional<CoordRange> chunks_for_sample(Coord sample, std::int64_t size, std::int64_t halo) noexcept {
+    const auto address = split_cell(sample, size);
+    if (!address || halo < 0) return std::nullopt;
+    // 先按整块扩展，再用余量判断两端是否多跨一块，避免 sample ± halo 溢出。
+    const auto whole = halo / size;
+    const auto extra = halo % size;
+    CoordRange result;
+    for (std::size_t axis = 0; axis < sample.size(); ++axis) {
+        const auto block = address->chunk[axis];
+        const auto offset = address->local[axis];
+        const bool left = offset <= extra;
+        const bool right = offset >= size - extra;
+        if (block < lowest + whole + left || block > highest - whole - right) return std::nullopt;
+        result.min[axis] = block - whole - left;
+        result.max[axis] = block + whole + right;
+    }
+    return result;
+}
+
 std::optional<ChunkUpdates> affected_chunks(std::span<const Coord> cells, std::int64_t size) {
     if (size <= 0) return std::nullopt;
     // 同一块可能既是邻块又有内容变化。后续的邻接标记不能覆盖内容变化。

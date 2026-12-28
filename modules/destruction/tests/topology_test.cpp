@@ -34,12 +34,14 @@ int main() {
         }
     }
     const auto before = work.reserved_bytes();
-    const NodeId unknown[]{5};
+    const NodeId unknown[]{0, 5};
     for (const auto& bad : {graph->analyze(1, ids, {}, work), graph->analyze(0, unknown, {}, work),
                             graph->analyze(0, {}, unknown, work)}) {
         check(bad.status == SupportStatus::InvalidInput && bad.detached_groups.empty(), __LINE__);
     }
-    check(graph->analyze(0, ids, {}, work).detached_groups.empty() && work.reserved_bytes() == before, __LINE__);
+    // 拒绝前已处理过有效锚点或断边，下一次查询仍应得到完整分组。
+    const std::vector<std::vector<NodeId>> all{{0, 3, 7, UINT64_MAX}};
+    check(graph->analyze(0, {}, {}, work).detached_groups == all && work.reserved_bytes() == before, __LINE__);
     const NodeId duplicates[]{1, 1};
     check(!SupportTopology::build(1, duplicates, {}), __LINE__);
     const Connection bad_links[]{{1, 0, 7}, {1, 0, 3}};

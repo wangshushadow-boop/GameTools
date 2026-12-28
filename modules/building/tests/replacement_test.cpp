@@ -84,6 +84,11 @@ int main() {
     // 两端组合用途不变时，允许替换端本身从承重变为挂接。
     neighbors[0].use = neighbors[1].use = SocketUse::Attachment;
     check(plan_replacement(current, next, remap, taken) == result, __LINE__);
+    // 第二条必保边的用途改变，优先于新端点满额。
+    neighbors[0].use = SocketUse::Structural;
+    sockets[0].capacity = 1;
+    check(plan_replacement(current, next, remap, taken) == PartChange{Status::Incompatible}, __LINE__);
+    sockets[0].capacity = 2;
     neighbors = before;
     sockets[0].use = SocketUse::Structural;
     reject(remap, blocked, Status::Occupied, __LINE__);

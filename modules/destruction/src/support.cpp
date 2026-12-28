@@ -1,6 +1,5 @@
 #include <gametools/destruction/support.hpp>
-#include <algorithm>
-#include <cstddef>
+#include "support_detail.hpp"
 #include <utility>
 
 namespace gametools::destruction {
@@ -14,10 +13,6 @@ SupportResult analyze_support(std::span<const NodeId> nodes, std::span<const Nod
     std::vector<NodeId> ids(nodes.begin(), nodes.end());
     std::ranges::sort(ids);
     if (std::ranges::adjacent_find(ids) != ids.end()) return invalid;
-    const auto index_of = [&](NodeId id) {
-        const auto it = std::ranges::lower_bound(ids, id);
-        return it != ids.end() && *it == id ? static_cast<Index>(it - ids.begin()) : ids.size();
-    };
 
     std::vector<Connection> edges(connections.begin(), connections.end());
     std::ranges::sort(edges, {}, &Connection::id);
@@ -40,50 +35,20 @@ SupportResult analyze_support(std::span<const NodeId> nodes, std::span<const Nod
         first[from] = arcs.size() - 1;
     };
     for (Index i = 0; i < edges.size(); ++i) {
-        const auto a = index_of(edges[i].a);
-        const auto b = index_of(edges[i].b);
+        const auto a = detail::find_id(ids, edges[i].a);
+        const auto b = detail::find_id(ids, edges[i].b);
         if (a == ids.size() || b == ids.size() || a == b) return invalid;
         if (cut[i]) continue;
         link(a, b);
         link(b, a);
     }
 
-    std::vector<bool> visited(ids.size());
+    std::vector<bool> visited;
     std::vector<Index> queue;
-    queue.reserve(ids.size());
-    const auto enqueue = [&](Index node) {
-        if (visited[node]) return;
-        visited[node] = true;
-        queue.push_back(node);
+    const auto neighbors = [&](Index node, const auto& visit) {
+        for (Index arc = first[node]; arc != end; arc = arcs[arc].next) visit(arcs[arc].to);
     };
-    const auto traverse = [&] {
-        for (Index i = 0; i < queue.size(); ++i) {
-            for (Index arc = first[queue[i]]; arc != end; arc = arcs[arc].next) {
-                enqueue(arcs[arc].to);
-            }
-        }
-    };
-
-    // 从全部固定点同时出发，剩余节点按仍完好的连接分组。
-    for (const auto id : anchors) {
-        const auto node = index_of(id);
-        if (node == ids.size()) return invalid;
-        enqueue(node);
-    }
-    traverse();
-
-    SupportResult result{SupportStatus::Success, {}};
-    for (Index node = 0; node < ids.size(); ++node) {
-        if (visited[node]) continue;
-        queue.clear();
-        enqueue(node);
-        traverse();
-        auto& group = result.detached_groups.emplace_back();
-        group.reserve(queue.size());
-        for (const auto member : queue) group.push_back(ids[member]);
-        std::ranges::sort(group);
-    }
-    return result;
+    return detail::traverse_support(ids, anchors, visited, queue, neighbors);
 }
 
 IsolationPlan isolate_node(std::span<const NodeId> nodes, std::span<const Connection> connections, NodeId target) {

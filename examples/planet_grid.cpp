@@ -1,4 +1,5 @@
 #include <gametools/planet/grid.hpp>
+#include <gametools/planet/sampling.hpp>
 #include <cmath>
 
 int main() {
@@ -14,5 +15,18 @@ int main() {
     for (int i = 0; i < 3; ++i) {
         value += sample->weights[i] * grid->directions()[face[i]][1];
     }
-    return std::abs(value) < 1e-12 ? 0 : 1;
+    if (std::abs(value) >= 1e-12) return 1;
+
+    // 按权重和票号依次试选顶点，实际采用后才占用该方向。
+    const WeightedSite sites[]{{face[0], 23, 2}, {face[1], 7, 1}, {face[2], 15, 0}};
+    const auto order = weighted_order(sites);
+    if (!order) return 1;
+    std::vector<Point> occupied;
+    for (auto id : *order) {
+        const auto direction = grid->directions()[id];
+        const auto clear = meets_spacing(direction, occupied, 100, 10);
+        if (!clear) return 1;
+        if (*clear) occupied.push_back(direction);
+    }
+    return occupied.size() == 2 ? 0 : 1;
 }

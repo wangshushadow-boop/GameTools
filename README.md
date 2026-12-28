@@ -8,6 +8,8 @@
 
 [星球](modules/planet/README.md)提供球面路径、局部坐标和三角分区。[地貌](modules/terrain/README.md)提供空间路径、地表起伏、三维密度和有限范围挖填。两者可独立启用，也可用[空间索引筛选山脊](examples/planet_ridge.cpp)。Win64 Release 已通过单元、安装包示例和[独立对照与计时](tests/verification/README.md)，覆盖 0～7 级球网、球面短弧及八块交界的密度一致性。
 
+按需分块可用 [Math 筛选与闭盒或球相交的块](modules/math/README.md#规则格网范围查询)，再用 [Voxel 查询块的采样范围或反查受影响的块](modules/voxel/README.md#共享格点与采样范围)。新增接口与[联合示例](examples/chunk_region.cpp)待统一验证。
+
 [战斗](modules/combat/README.md)按输入快照计算混合伤害、穿透、护盾、治疗、格挡、招架、破防和削韧，并给出本步有效攻击时段。用[调参预览](examples/README.md#战斗调参和回放)比较窗口与消耗，用[双目标回放](examples/combat_sequence.cpp)验证多段命中和打断。
 
 [动作](modules/action/README.md)支持多组互斥、标签准入、取消窗口、优先级打断、时间线、限时输入缓存和快照回退。游戏负责应用动画、位移和业务效果。
@@ -46,7 +48,7 @@ cmake -P build.cmake
 | --- | --- | --- |
 | `GameTools::Inventory` | `GameToolsInventory` | 仅背包 |
 | `GameTools::Math` | `GameToolsMath` | 仅空间数学 |
-| `GameTools::Planet` | `GameToolsPlanet` | 仅球面几何与分区 |
+| `GameTools::Planet` | `GameToolsPlanet` | 仅球面几何、分区与选点 |
 | `GameTools::Terrain` | `GameToolsTerrain` | 仅地貌与密度运算 |
 | `GameTools::Destruction` | `GameToolsDestruction` | 仅结构破坏 |
 | `GameTools::Building` | `GameToolsBuilding` | 仅建造 |
@@ -107,7 +109,7 @@ flowchart TD
 | [建造](modules/building/README.md) | 单件与批量施工计划 | 已实现选料、拼接、整组预占、姿态生成、接头容量、替换、拆除、蓝图配对、拖建阵列和层级组合编辑 |
 | [结构破坏](modules/destruction/README.md) | 耐久、支撑和脱落分组 | 无向连通索引、有向衰减、整数分载和超载迭代。有向图复用与单接口分支对照已通过 [D7 回归](modules/destruction/tests/solver_test.cpp) |
 | [体素](modules/voxel/README.md) | 分块、局部编辑与连通性 | 批量差量、六面连通、球柱选格与受损格映射。材料盒与体素格互转、整盒清除已通过 [V6 回归](modules/voxel/tests/boxes_test.cpp) |
-| [星球](modules/planet/README.md) | 球面坐标与地表分区 | 短弧最近点与包围盒、局部基准、切平面、邻接与插值权重已实现，待验证 |
+| [星球](modules/planet/README.md) | 球面坐标、地表分区与选点 | 短弧最近点与包围盒、局部基准、切平面、邻接与插值权重、加权顺序与间距检查已实现 |
 | [地貌](modules/terrain/README.md) | 地表起伏与三维实体 | 空间折线最近点、平滑衰减、球壳密度、笔刷范围与挖填已实现，待验证 |
 
 ## 模块约定

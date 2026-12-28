@@ -61,10 +61,7 @@ BatchPlan plan_batch(std::span<const BatchPart> parts, std::span<const BatchJoin
         auto& a = endpoints.at(joint.a);
         auto& b = endpoints.at(joint.b);
         if (a.position != b.position) return {Status::Incompatible};
-        if (const auto reason = detail::conflict(a, b))
-            return {*reason == SocketConflictReason::Full ? Status::Capacity : Status::Incompatible};
-        ++a.used;
-        ++b.used;
+        if (const auto status = detail::connect<Status>(a, b); status != Status::Success) return {status};
     }
     return plan;
 }

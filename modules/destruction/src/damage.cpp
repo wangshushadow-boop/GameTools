@@ -42,8 +42,8 @@ DamagePlan resolve(std::span<const Durability> targets, std::span<const Event> e
             destroyed |= it->target.current == 0;
             full |= it->target.current == it->target.maximum;
             it->value += std::min(event.amount, it->target.maximum - it->value);
-        } else if (event.damage > event.reduction) {
-            it->value -= std::min(it->value, event.damage - event.reduction);
+        } else {
+            it->value = remaining_durability(it->value, event.damage, event.reduction);
         }
     }
     if (missing) return {DamageStatus::MissingTarget};

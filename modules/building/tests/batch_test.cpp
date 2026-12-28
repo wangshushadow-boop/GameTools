@@ -29,8 +29,8 @@ int main() {
     const auto initial = plan_batch(parts, joints, nearby, occupied);
     check(initial.status == Status::Success && initial.parts.size() == 2 &&
           initial.parts[0].anchored && initial.parts[1].slots == std::vector<SlotId>{20, 21} &&
-          initial.parts[0].sockets.front().key.number == 0 && initial.joints.size() == 3 &&
-          initial.joints[0].id == 0 && initial.joints.back().b.space == world, __LINE__);
+          initial.parts[0].sockets.front().key.number == 0 && initial.parts[0].sockets.front().used == 0 &&
+          initial.joints.size() == 3 && initial.joints[0].id == 0 && initial.joints.back().b.space == world, __LINE__);
     std::ranges::reverse(parts);
     std::ranges::reverse(joints);
     for (auto& joint : joints) std::swap(joint.a, joint.b);
@@ -74,5 +74,9 @@ int main() {
     reject(bad, shared, Status::Capacity, __LINE__);
     nearby[0].used = 0;
     check(plan_batch(bad, shared, nearby, occupied).status == Status::Success, __LINE__);
+    // 最后一条边位置不符且世界端点已满，先拒绝位置。
+    nearby[0].used = nearby[0].capacity;
+    nearby[0].position[0] = 1;
+    reject(parts, joints, Status::Incompatible, __LINE__);
     return failures != 0;
 }

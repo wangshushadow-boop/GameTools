@@ -1,8 +1,8 @@
 # 星球
 
-[GameTools](../../README.md) · `GameTools::Planet` · Win64 Release 已验证
+[GameTools](../../README.md) · `GameTools::Planet`
 
-[球网测试](tests/grid_test.cpp)覆盖 0～7 级细分。[路径测试](tests/path_test.cpp)按四种半径对照赤道短弧解析结果，并检查内外两层包围盒。[球面测试](tests/sphere_test.cpp)覆盖极小非零夹角，防止对叉积直接平方导致下溢。定位计时见[安装包验证](../../tests/verification/README.md)。
+[球网测试](tests/grid_test.cpp)覆盖 0～7 级细分。[路径测试](tests/path_test.cpp)按四种半径对照赤道短弧解析结果，并检查内外两层包围盒。[球面测试](tests/sphere_test.cpp)覆盖极小非零夹角，防止对叉积直接平方导致下溢。以上用例已通过 Win64 Release 验证，定位计时见[安装包验证](../../tests/verification/README.md)。[选点测试](tests/sampling_test.cpp)另用直接计算的抽样键和单位球弦长对照结果。
 
 球面上的位置用方向表示。星球局部坐标以星心为原点，右手系，长度用米。`Point` 为按 X、Y、Z 排列的 `std::array<double, 3>`。方向无需预先归一化。零方向、非有限输入、非正半径和无法表示的结果返回 `std::nullopt`。
 
@@ -40,3 +40,10 @@
 3. 用 `locate(u)` 找到面号和径向投影的三个重心权重。按 `triangles()[面号]` 的顺序对三个顶点值加权求和。共边、共点优先取较小面号。相邻面共用顶点值，避免分区交界处跳变。见[球面采样示例](../../examples/planet_grid.cpp)。
 
 网格构建的期望时间与存储量随面数线性增长。查询最多检查 20 个根面和每级 4 个子面。网格只读查询和球面函数不分配内存，路径查询和范围计算均按点数线性扫描。返回的视图借用网格存储。游戏负责生成参数、字段内容和区块调度。
+
+## 加权顺序与球面间距
+
+[sampling.hpp](include/gametools/planet/sampling.hpp) 把候选顺序和占用检查分开。调用方按稳定的唯一编号分配独立均匀的 32 位票号，按返回顺序逐点检查间距和业务条件，只有实际采用的方向才加入占用表。
+
+- `weighted_order(sites)` 对每个正权点取 `u = (ticket + 0.5) / 2³²`，在对数域按 `−ln(u) / weight` 升序排列，等分时编号小的在前。返回编号，输入次序不影响结果。零权跳过，空表或全零返回有效空序列。重复编号（含零权点）、负权和非有限权重返回空值。时间 O(n log n)，额外空间 O(n)。
+- `meets_spacing(direction, occupied, radius_m, gap_m)` 检查每个已占方向的基准球短弧距离是否达到下限，允许恰好等于下限和无占用。半径须为有限正数，间距须有限且在 [0, πR] 内，所有方向须可归一化。非法输入返回空值，过近返回 `false`。时间 O(n)，无分配。

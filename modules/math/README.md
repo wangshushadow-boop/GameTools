@@ -44,6 +44,19 @@
 
 上述计算沿用调用方编译单元的浮点选项。可复用变换后的六个面和调用方的内联轮廓存储。本次未测量高频查询耗时。
 
+## 规则格网范围查询
+
+[grid.hpp](include/gametools/math/grid.hpp) 按连续空间查询等边立方块。原点是格网顶点，边长 `edge` 与输入坐标同单位。块键 `GridKey` 是按 X、Y、Z 排列的三个有符号 64 位整数，可直接传给 [Voxel 的采样范围查询](../voxel/README.md#共享格点与采样范围)。两个模块可以独立使用。
+
+- `grid_range(bounds, edge, margin)` 返回闭盒覆盖的最小和最大块键。各侧外扩量 `margin` 默认为零。每轴范围为 `ceil((min − margin) / edge) − 1` 到 `floor((max + margin) / edge)`，含两端。实现按格面到原端点的距离复核边界。可用于移动扫掠盒或施工区域的粗筛。
+- `query_grid_sphere(center, radius, edge, max_candidates, hits)` 先求球的外接盒范围，再用点到块闭盒的最短距离平方筛选。相切也命中。成功时返回 `true`，用按 X、Y、Z 字典序排列且不重复的 `{key, distance_squared}` 覆盖输出。只查一次最大半径即可用各层半径的平方区分远近。
+
+闭盒用于查找所有接触块。半径为零时，点在块内、共享面、棱、角上分别命中 1、2、4、8 块。若只需一个单元的归属块，用 `voxel::split_cell`。见[联合示例](../../examples/chunk_region.cpp)。
+
+拒绝非有限值、倒置盒、非正边长、负半径或负外扩量。为保证相邻格面可分辨，外扩后各端点除以边长的绝对值必须小于 2⁵²，格面坐标必须有限。非零半径的平方应为正规有限数。范围查询失败返回 `std::nullopt`。球查询还会在枚举前检查外接盒的候选总数，超出 `max_candidates` 或输出容器容量上限时整批拒绝。返回 `false` 时保留原输出。
+
+求闭盒范围为常数时间。球查询按候选数线性遍历，只使用调用方的输出数组，预留容量可复用。[边界与逐块扫描对照用例](tests/grid_test.cpp)待统一验证，尚未测量热点耗时。
+
 ## 静态 AABB 空间索引
 
 [`AabbIndex`](include/gametools/math/aabb_index.hpp) 与基础几何共用 `Aabb` 和闭区间相交判断。建树和查询入口验证输入，树内遍历只比较边界。

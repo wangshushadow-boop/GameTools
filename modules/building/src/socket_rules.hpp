@@ -19,6 +19,15 @@ inline std::optional<SocketConflictReason> conflict(const Socket& a, const Socke
     return std::nullopt;
 }
 
+template<class Status>
+Status connect(Socket& a, Socket& b) {
+    if (const auto reason = conflict(a, b))
+        return *reason == SocketConflictReason::Full ? Status::Capacity : Status::Incompatible;
+    ++a.used;
+    ++b.used;
+    return Status::Success;
+}
+
 inline SocketPair pair_of(const Socket& a, const Socket& b) {
     return {a.key, b.key, std::max(a.use, b.use)};
 }

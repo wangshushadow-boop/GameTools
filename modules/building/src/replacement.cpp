@@ -114,10 +114,7 @@ PartChange plan_replacement(const PartSnapshot& current, const PlacedPart& next,
         // 必保边两端组合后的用途须保持一致，防止梁柱改为仅挂接或装饰。
         if (joint.required && detail::pair_of(a, b).use != detail::pair_of(local.at(joint.local), b).use)
             return {Status::Incompatible};
-        if (const auto reason = detail::conflict(a, b))
-            return {*reason == SocketConflictReason::Full ? Status::Capacity : Status::Incompatible};
-        ++a.used;
-        ++b.used;
+        if (const auto status = detail::connect<Status>(a, b); status != Status::Success) return {status};
         change.preserved.push_back(entry);
         change.added_joints.push_back({entry.new_id, entry.new_local, b.key, joint.required});
     }

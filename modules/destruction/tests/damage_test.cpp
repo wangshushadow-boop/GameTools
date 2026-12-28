@@ -17,10 +17,23 @@ void check(const DamagePlan& actual, const DamagePlan& expected, int line) {
 }
 
 int main() {
+    static_assert(remaining_durability(20, 0, 0) == 20);
+    static_assert(remaining_durability(20, 2, 2) == 20);
+    static_assert(remaining_durability(20, 1, UINT32_MAX) == 20);
+    static_assert(remaining_durability(0, UINT32_MAX, 0) == 0);
+    static_assert(remaining_durability(1, UINT32_MAX, 1) == 0);
+    static_assert(remaining_durability(UINT32_MAX, UINT32_MAX, 1) == 1);
+    constexpr auto first = remaining_durability(20, 12, 2);
+    constexpr auto second = remaining_durability(first, 12, 2);
+    static_assert(first == 10 && second == 0);
+
     constexpr TargetKey part{TargetKind::Part, 0}, joint{TargetKind::Joint, 0};
     constexpr TargetKey cell{TargetKind::Cell, UINT64_MAX}, missing{TargetKind::Joint, 99};
     std::array<Durability, 3> targets{{{cell, 20, 20}, {joint, 100, 100}, {part, 0, 1}}};
     const auto before = targets;
+    const Hit repeated[]{{cell, 12, 2}, {cell, 12, 2}, {joint, 12, 2}, {joint, 12, 2}};
+    check(plan_damage(targets, repeated), {S::Success, {{joint, 100, 80}, {cell, 20, second}}}, __LINE__);
+
     std::array<Hit, 7> hits{{{joint, 40, 0}, {cell, 12, 2}, {joint, 60, 0}, {part, 1, 0},
                              {cell, 12, 2}, {joint, 20, 0}, {cell, 1, UINT32_MAX}}};
     const auto saved = hits;

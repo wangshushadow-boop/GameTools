@@ -45,6 +45,7 @@ int main() {
     for (Int size : std::array<Int, 3>{0, -1, low}) {
         check(!split_cell({}, size) && !join_cell({}, size), __LINE__);
         check(!local_index({}, size) && !local_coord(0, size), __LINE__);
+        check(!chunk_samples({}, size, 0) && !chunks_for_sample({}, size, 0), __LINE__);
         check(!affected_chunks({}, size), __LINE__);
     }
 
@@ -60,6 +61,33 @@ int main() {
     check(local_index({0, 1, 0}, high) == high, __LINE__);
     check(local_coord(high, high) == Coord{0, 1, 0}, __LINE__);
     check(!local_index({1, 1, 0}, high) && !local_index({0, 0, 1}, high), __LINE__);
+
+    // 24 格区块含法线差分邻点，每轴 27 个格点。八块共享同一角点。
+    check(chunk_samples({-1, 0, 1}, 24, 1) == CoordRange{{-25, -1, 23}, {1, 25, 49}}, __LINE__);
+    check(chunks_for_sample({-24, 0, 0}, 24, 1) == CoordRange{{-2, -1, -1}, {-1, 0, 0}}, __LINE__);
+    check(chunks_for_sample({-1, 1, 2}, 24, 1) == CoordRange{{-1, -1, 0}, {0, 0, 0}}, __LINE__);
+
+    // 独立枚举小范围的块和格点，直接按采样区间判断正反查询，覆盖外层宽于一整块。
+    for (Int size : {1, 3, 24}) {
+        for (Int halo : std::array<Int, 3>{0, 1, size + 1}) {
+            for (Int k = -6; k <= 6; ++k) {
+                const Int first = k * size - halo, last = (k + 1) * size + halo;
+                const auto samples = chunk_samples({k, 0, 0}, size, halo);
+                check(samples && samples->min[0] == first && samples->max[0] == last, __LINE__);
+                for (Int p = -2 * size; p <= 2 * size; ++p) {
+                    const auto blocks = chunks_for_sample({p, 0, 0}, size, halo);
+                    check(blocks && (blocks->min[0] <= k && k <= blocks->max[0]) ==
+                                    (first <= p && p <= last), __LINE__);
+                }
+            }
+        }
+    }
+    check(!chunk_samples({}, 24, -1) && !chunks_for_sample({}, 24, -1), __LINE__);
+    check(chunk_samples({-1, -1, -1}, high, 1) == CoordRange{{low, low, low}, {1, 1, 1}}, __LINE__);
+    check(!chunk_samples({0, low, 0}, 1, 1) && !chunk_samples({0, 0, high}, 1, 0), __LINE__);
+    check(!chunk_samples({high, 0, 0}, 2, 0), __LINE__);
+    check(chunks_for_sample({}, 1, high) == CoordRange{{low, low, low}, {high, high, high}}, __LINE__);
+    check(!chunks_for_sample({low, 0, 0}, 1, 0) && !chunks_for_sample({0, high, 0}, 1, 1), __LINE__);
 
     // 精确比较两个集合，同时验证不改输入、重复处理和调换顺序的结果。
     const auto updates = [&](std::vector<Coord> cells, Int size, const ChunkUpdates& expected, int line) {

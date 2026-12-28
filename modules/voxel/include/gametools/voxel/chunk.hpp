@@ -25,6 +25,22 @@ struct ChunkAddress {
 [[nodiscard]] std::optional<std::int64_t> local_index(Coord local, std::int64_t size) noexcept;
 [[nodiscard]] std::optional<Coord> local_coord(std::int64_t index, std::int64_t size) noexcept;
 
+// 各轴均含两端。
+struct CoordRange {
+    Coord min, max;
+
+    bool operator==(const CoordRange&) const = default;
+};
+
+// 每轴 size 个单元共用 size + 1 个格点，两侧各外扩 halo 层。
+// 块长非正、外扩层数为负或结果端点越界时返回空值。
+[[nodiscard]] std::optional<CoordRange> chunk_samples(
+    Coord chunk, std::int64_t size, std::int64_t halo) noexcept;
+
+// 反查读取该格点的全部块，包含共棱、共角和仅外层采样涉及的块。
+[[nodiscard]] std::optional<CoordRange> chunks_for_sample(
+    Coord sample, std::int64_t size, std::int64_t halo) noexcept;
+
 struct ChunkUpdates {
     std::vector<Coord> changed; // 内容变化的块
     std::vector<Coord> refresh; // 包括 changed 及触及的面邻块

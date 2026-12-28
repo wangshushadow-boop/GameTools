@@ -50,6 +50,14 @@ struct DamagePlan {
     bool operator==(const DamagePlan&) const = default;
 };
 
+// 单次命中先扣除防护，实际伤害和剩余耐久均以零为下限。
+[[nodiscard]] constexpr std::uint32_t remaining_durability(
+    std::uint32_t current, std::uint32_t damage, std::uint32_t reduction) noexcept {
+    if (damage <= reduction) return current;
+    const auto loss = damage - reduction;
+    return loss >= current ? 0 : current - loss;
+}
+
 // 每次命中分别扣除防护。同一目标的多次命中都有效，调用方负责操作去重。
 [[nodiscard]] DamagePlan plan_damage(std::span<const Durability> targets, std::span<const Hit> hits);
 

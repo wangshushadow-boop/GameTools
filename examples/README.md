@@ -12,6 +12,7 @@
 | [结构脱落](support.cpp) | `GameTools::Destruction` | 切断两端支撑，中间仍相连的 20 和 30 作为一组脱落 |
 | [建造吸附](placement.cpp) | `GameTools::Building` | 选中候选 30，占用槽位 11 和 12，保留两个支点 |
 | [体素分块](chunk.cpp) | `GameTools::Voxel` | 块长 16，修改单元 `(-1,5,5)` 只改变块 `(-1,0,0)` 的内容，网格还需刷新块 `(0,0,0)` |
+| [按范围选块](chunk_region.cpp) | `GameTools::Math`、`GameTools::Voxel` | 查找与半径 1 米的球相交的八个块，再按外扩一层的采样范围核对共享格点 |
 | [体素批量编辑](edit.cpp) | `GameTools::Voxel` | 跨块清除一格、填充一格。预览与提交的两条差量一致，重复提交不再刷新 |
 | [体素连通片](components.cpp) | `GameTools::Voxel` | 跨块的 5 格墙由顶部一格连接，清除该格后分成两片，每片 2 格 |
 | [合成与生产](crafting_recipe.cpp) | `GameTools::Crafting` | 汇总需求、产出和缺料 |
