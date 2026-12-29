@@ -56,5 +56,30 @@ int main() {
         bag != Bag{Slot{0, 5, 11}, tool, full[2], {}, full[4]}) return 17;
     if (reconcile_slots(bag, std::array{Slot{0, 3}, pack, Slot{2, 2}}) != S::Success ||
         bag != Bag{full[0], tool, pack, {}, Slot{2, 2, 14}}) return 18;
+
+    // 从即将失效的末格换装，旧装备与末格材料都必须能放下。
+    constexpr Slot large{10, 1, 28, false};
+    Slot worn = large;
+    const Bag packed{tool, {}, full[2], full[3], pack};
+    bag = packed;
+    if (exchange_equipped(bag, worn, 4, 5, 3) != S::NoCapacity || bag != packed || worn != large) return 19;
+    bag[0] = {};
+    if (exchange_equipped(bag, worn, 4, 5, 3) != S::Success ||
+        bag != Bag{full[3], large, full[2]} || worn != pack) return 20;
+    if (exchange_equipped(bag, worn, 1, 3, 5) != S::Success || worn != large || bag[1] != pack) return 21;
+    const auto before = bag;
+    if (exchange_equipped(bag, worn, 3, 5, 3) != S::NoCapacity || worn != large || bag != before) return 22;
+    if (exchange_equipped(bag, worn, 4, 5, 4) != S::Success || worn != Slot{} || bag[3] != large) return 23;
+    if (exchange_equipped(bag, worn, 1, 4, 4) != S::Success || worn != pack || bag[1] != Slot{}) return 24;
+    const auto stable = bag;
+    if (exchange_equipped(bag, worn, 0, 4, 4) != S::InvalidInput ||
+        exchange_equipped(bag, worn, 4, 4, 5) != S::InvalidInput ||
+        exchange_equipped(bag, worn, 1, 3, 4) != S::InvalidInput ||
+        exchange_equipped(bag, worn, 1, 6, 4) != S::InvalidInput ||
+        exchange_equipped(bag, worn, 1, 4, 6) != S::InvalidInput ||
+        exchange_equipped(bag, bag[3], 1, 4, 5) != S::InvalidInput ||
+        bag != stable || worn != pack) return 25;
+    worn = {};
+    if (exchange_equipped(bag, worn, 1, 4, 4) != S::InvalidInput || bag != stable || worn != Slot{}) return 26;
     return 0;
 }

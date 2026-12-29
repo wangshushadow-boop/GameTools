@@ -126,4 +126,22 @@ SlotStatus shrink_slots(std::span<Slot> slots, std::size_t capacity) noexcept {
     return SlotStatus::Success;
 }
 
+SlotStatus exchange_equipped(std::span<Slot> bag, Slot& equipped, std::size_t index,
+    std::size_t old_capacity, std::size_t next_capacity) noexcept {
+    if (index >= old_capacity || old_capacity > bag.size() || next_capacity > bag.size())
+        return SlotStatus::InvalidInput;
+    auto& incoming = bag[index];
+    const auto single = [](const Slot& slot) { return empty(slot) || (!slot.stackable && slot.count == 1); };
+    if (!single(equipped) || !single(incoming) || (empty(equipped) && empty(incoming)) ||
+        std::any_of(bag.begin(), bag.end(), [&](const Slot& slot) { return &slot == &equipped; }) ||
+        !std::all_of(bag.begin() + old_capacity, bag.end(), empty))
+        return SlotStatus::InvalidInput;
+
+    // 原格也可能在即将失效的区域。先交换再整理，缩容失败时只需还原这一对格位。
+    std::swap(incoming, equipped);
+    const auto status = shrink_slots(bag, next_capacity);
+    if (status != SlotStatus::Success) std::swap(incoming, equipped);
+    return status;
+}
+
 } // namespace gametools::inventory

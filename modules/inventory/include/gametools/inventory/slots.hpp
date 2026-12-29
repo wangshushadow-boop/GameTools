@@ -27,4 +27,9 @@ enum class SlotStatus { Success, InvalidInput, NoCapacity, Overflow };
 [[nodiscard]] SlotStatus sort_slots(std::span<Slot> slots) noexcept;
 [[nodiscard]] SlotStatus shrink_slots(std::span<Slot> slots, std::size_t capacity) noexcept;
 
+// 交换一个独立物品与外部穿戴格，任一端可空。bag 包含扩展区，旧容量以外必须为空。
+// 调用方校验穿戴资格并提供换装前后的可用格数。换下的物品也参与缩容。
+[[nodiscard]] SlotStatus exchange_equipped(std::span<Slot> bag, Slot& equipped, std::size_t index,
+    std::size_t old_capacity, std::size_t next_capacity) noexcept;
+
 } // namespace gametools::inventory
