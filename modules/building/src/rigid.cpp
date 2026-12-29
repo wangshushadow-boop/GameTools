@@ -76,15 +76,12 @@ std::optional<GroupFrame> project_group(std::span<const PoseMember> members, Loc
 double slide(double hit, double host, double held, bool joined, const FaceAlignment& settings) noexcept {
     const double reach = host + held - 2*std::min({settings.pitch*.5, host, held});
     double distance = std::min(std::abs(hit), host);
+    // 窄支座只分左、中、右三区。整组跟随命中方向伸出，内部接缝不触发外伸。
+    if (host <= settings.pitch*.5 && held > host)
+        return joined || distance <= slide_start(host,settings.pitch) ? 0. : std::copysign(reach,hit);
     if (!joined && reach > host) {
-        // 一格宽的窄面也要留出稳定的居中和两端区，中间随光标单调过渡。
-        const double start = slide_start(host,settings.pitch);
-        if (host <= settings.pitch*.5)
-            distance = reach*std::clamp((distance-start)/(host-2*start), 0., 1.);
-        else {
-            const double from = std::max(start,host-held);
-            if (distance > from) distance = from + (reach-from)*((distance-from)/(host-from));
-        }
+        const double from = std::max(slide_start(host,settings.pitch),host-held);
+        if (distance > from) distance = from + (reach-from)*((distance-from)/(host-from));
     }
     const double flush = std::abs(host-held);
     const double key = distance*2 <= flush ? 0 : distance*2 <= reach+flush ? flush : reach;
@@ -335,10 +332,14 @@ static std::size_t solve_face(std::span<const PoseMember> members, const MountFa
     const double limit = detail::dot(middle,inward)+host->half[depth];
     // 先由连续命中点确定期望平移。宿主格点切换不改变目标，也不剔除上一格的合法解。
     LocalPoint target{};
+    bool exact = true;
     if (!settings.grip) {
         for (int i = 0; i < 3; ++i) {
             if (i == depth) continue;
-            target[i] = slide(face.hit[i], face.half[i], host->half[i], face.joined[i], settings) - middle[i];
+            const double offset = slide(face.hit[i],face.half[i],host->half[i],face.joined[i],settings);
+            target[i] = offset-middle[i];
+            // 宽面上的自由滑动仍选邻格，居中和窄支座两端才直接取几何位置。
+            if (face.half[i] > settings.pitch*.5 && std::abs(offset) > settings.tolerance) exact = false;
         }
         if (!detail::finite(target)) return 0;
     }
@@ -350,12 +351,13 @@ static std::size_t solve_face(std::span<const PoseMember> members, const MountFa
         return detail::dot(delta,delta);
     };
     FaceChoices choices;
+    std::optional<FaceChoice> anchor;
     LocalPoint chosen{};
-    // 手调固定构件上的抓点。宿主只跟随鼠标投影，不能再用自动匹配的另一成员反推接点。
-    if (settings.grip) {
+    if (exact) {
         chosen = face.row ? face.row->nearest(face.hit[2]) : face.seat;
         if (!face.seats.empty())
             chosen = std::ranges::min(face.seats,{},[&](LocalPoint p) { return error(p,face.hit); });
+        if (!settings.grip) requested = subtract(chosen,target);
     }
     const auto scan_row = [&](LocalPoint center, math::Quat q, const AnchorRow& row, std::size_t capacity) {
         const auto pin = [&](LocalPoint p) { return add(center,rotate_unit(q,p)); };
@@ -364,10 +366,17 @@ static std::size_t solve_face(std::span<const PoseMember> members, const MountFa
         axis[depth] = 0.;
         const auto first = pin(row.first);
         if (settings.grip) {
-            // 在实际投影格列上求最近点，斜放后的格距按投影长度缩短。
+            // 斜接仍受可搭接的格列两端约束，列内连续移动，避免在半格处来回跳动。
             const double z = row.count == 1 ? row.first[2] :
                 row.first[2]+detail::dot(subtract(requested,first),axis)/detail::dot(axis,axis);
-            const auto p = pin(row.nearest(z));
+            // 沿用自动拼接的实际格列，截短、钻孔和组内成员偏移都已计入。
+            const auto grid_pin = pin(row.nearest(z));
+            const FaceChoice candidate{chosen,grid_pin,error(grid_pin,requested),0.,0.};
+            if (std::isfinite(candidate.score) && (!anchor || candidate.precedes(*anchor,settings.score_epsilon)))
+                anchor = candidate;
+            auto point = row.first;
+            point[2] = std::clamp(z,point[2],row.at(row.count-1)[2]);
+            const auto p = pin(point);
             const double score = error(p,requested);
             if (std::isfinite(score)) choices.insert({chosen,p,score,0.,0.},1,settings);
             return;
@@ -419,6 +428,28 @@ static std::size_t solve_face(std::span<const PoseMember> members, const MountFa
         const auto q = math::multiply(inverse, quat(m.pose.rotation));
         const auto normal = rotate_unit(math::conjugate(q), inward);
         const auto reach = limit-detail::dot(center,inward);
+        // 偶数格的几何中心可能落在两格之间。窄面自动对齐和手调共用真实外表面投影，
+        // 自动只接受目标位置确有实体的解，空洞仍由格列搜索选择最近的支撑。
+        if (exact && capacity == 1) {
+            const int side = primary_side(normal);
+            const int axis = std::abs(side)-1;
+            if (std::abs(normal[axis]) > 1.-1.e-12) {
+                const auto target_pin = rotate_unit(math::conjugate(q),subtract(requested,center));
+                const auto project = [&](LocalPoint c, LocalPoint half) {
+                    const double edge = c[axis] + std::copysign(half[axis],normal[axis]);
+                    if (std::abs(edge*normal[axis]-reach) > settings.tolerance) return;
+                    auto point = target_pin;
+                    for (int i = 0; i < 3; ++i) point[i] = std::clamp(point[i],c[i]-half[i],c[i]+half[i]);
+                    point[axis] = edge;
+                    const auto p = add(center,rotate_unit(q,point));
+                    const double score = error(p,requested);
+                    if (std::isfinite(score) && (settings.grip || score <= settings.tolerance*settings.tolerance))
+                        choices.insert({chosen,p,score,0.,0.},1,settings);
+                };
+                if (m.regions.empty()) project({},m.half);
+                else for (const auto& box : m.regions) project(box.center,box.half);
+            }
+        }
         if (!m.regions.empty()) {
             // 待放件沿接合轴被截空时，最外层余盒的切面才是抓取面。组内更深处的盒缝不能参与。
             const int side = primary_side(normal);
@@ -466,10 +497,20 @@ static std::size_t solve_face(std::span<const PoseMember> members, const MountFa
 
     std::array<FaceMatch,max_face_matches> matches;
     for (std::size_t i = 0; i < choices.count; ++i) {
-        const auto& choice = choices.items[i];
+        auto choice = choices.items[i];
+        // 边缘也按同一半径轻吸附，允许抓点停在末格格心和实际边界之间。
+        if (anchor && settings.snap_radius > 0.) {
+            const auto delta = subtract(anchor->pin,choice.pin);
+            bool close = true;
+            for (int j = 0; j < 3; ++j)
+                if (j != depth && std::abs(delta[j]) > settings.snap_radius) close = false;
+            if (close) choice = *anchor;
+        }
         const auto offset = add(face.host.center,rotate_unit(axes,choice.shift()));
         if (!detail::finite(offset)) return 0;
         matches[i] = {offset,choice.seat,local ? local->locate(rotate_unit(axes,choice.pin)) : Grip{}};
+        if (!settings.grip) matches[i].anchor = matches[i].grip.point;
+        else if (anchor) matches[i].anchor = local->locate(rotate_unit(axes,anchor->pin)).point;
     }
     std::copy_n(matches.begin(),choices.count,out.begin());
     return choices.count;
@@ -522,7 +563,8 @@ std::optional<GroundGrip> ground_grip(std::span<const PoseMember> members, Local
         tolerance < 0 || (grip && !valid_grip(*grip))) return std::nullopt;
     const auto frame = project_group(members,rotation);
     if (!frame) return std::nullopt;
-    const auto target = frame->position(grip.value_or(LocalPoint{}));
+    const auto middle = frame->position({});
+    const auto target = grip ? frame->position(*grip) : middle;
     const auto supports = [&](auto visit) {
         for (std::size_t i = 0; i < members.size(); ++i) {
             const auto& m = members[i];
@@ -538,26 +580,37 @@ std::optional<GroundGrip> ground_grip(std::span<const PoseMember> members, Local
     double bottom = std::numeric_limits<double>::infinity();
     supports([&](std::size_t, LocalPoint, LocalPoint, LocalPoint, double z) { bottom = std::min(bottom,z); });
     if (!std::isfinite(bottom)) return std::nullopt;
-    GroundGrip result{};
-    double best = std::numeric_limits<double>::infinity();
+    std::size_t base = 0;
+    LocalPoint selected{};
+    double best_base = std::numeric_limits<double>::infinity(), best = best_base;
     supports([&](std::size_t i, LocalPoint center, LocalPoint half, LocalPoint n, double z) {
         if (z > bottom+tolerance) return;
         const auto& m = members[i];
-        auto point = center;
-        if (grip || !m.regions.empty()) {
+        const auto project = [&](LocalPoint aim) {
             const auto axes = quat(m.pose.rotation), inverse = math::conjugate(axes);
-            const auto p = rotate_unit(inverse,subtract(target,center));
-            point = add(center,rotate_unit(axes,ground_pin(p,n,half)));
+            const auto p = rotate_unit(inverse,subtract(aim,center));
+            return add(center,rotate_unit(axes,ground_pin(p,n,half)));
+        };
+        // 一次遍历分别选地脚与抓点，跨成员时只改变切向平移。
+        const auto anchor = m.regions.empty() ? center : project(middle);
+        const auto from_middle = tangent(subtract(anchor,middle),normal);
+        const double base_distance = detail::dot(from_middle,from_middle);
+        if (base_distance < best_base) {
+            best_base = base_distance;
+            base = i;
+            if (!grip) selected = anchor;
         }
+        if (!grip) return;
+        const auto point = project(target);
         const auto delta = tangent(subtract(point,target),normal);
         const double distance = detail::dot(delta,delta);
         if (distance < best) {
             best = distance;
-            result = {i,tangent(subtract(point,m.pose.center),normal),frame->locate(point)};
+            selected = point;
         }
     });
-    if (!std::isfinite(best)) return std::nullopt;
-    return result;
+    if (!std::isfinite(best_base) || (grip && !std::isfinite(best))) return std::nullopt;
+    return GroundGrip{base,tangent(subtract(selected,members[base].pose.center),normal),frame->locate(selected)};
 }
 
 } // namespace gametools::building

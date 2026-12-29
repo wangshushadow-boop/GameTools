@@ -61,7 +61,7 @@ struct MountFace {
 
 struct FaceAlignment {
     double pitch;
-    double snap_radius;       // 居中、齐边和端点的吸引半径。
+    double snap_radius;       // 自动居中、齐边和端点的吸引半径，手调时为实际接点的吸引半径。
     double tolerance;         // 共面判定的长度容差。
     double grid_epsilon;      // 截短时格心到截面的最小距离。
     double score_epsilon{};   // 距离平方差在此范围内时按鼠标位置打破平局。
@@ -77,19 +77,21 @@ struct Grip {
 struct FaceMatch {
     LocalPoint offset, seat; // 整组平移、宿主局部接点。
     Grip grip;
+    std::optional<LocalPoint> anchor{}; // 最近的可拼接格心，和 grip.point 使用相同的归一化坐标。
 };
 
 inline constexpr std::size_t max_face_matches = 5;
 
 // 按面内对齐误差、光标距离、接点距离依次择优。首项与 align_face 一致。
-// 自动时最多返回五个不同平移，邻位限于首选的一格对角线加容差内。手调只返回首项。
+// 自动时最多返回五个不同平移，邻位限于首选的一格对角线加容差内。
+// 手调固定宿主接点，沿最外层实体面连续移动，靠近有效格心时吸附。斜接限于可搭接格列。
 // 返回实际写入数，失败时返回零且不改写 out。占位与支撑由调用方按序核对。
 [[nodiscard]] std::size_t face_matches(std::span<const PoseMember> members, const MountFace& face,
                                        FaceAlignment settings, std::span<FaceMatch> out) noexcept;
 
 // 超过此距离才可能向边缘展开，调用方可据此跳过接缝查询。
 [[nodiscard]] inline double slide_start(double host_half, double pitch) noexcept {
-    return host_half * (host_half <= pitch*.5 ? .25 : .5);
+    return host_half * (host_half <= pitch*.5 ? .4 : .5);
 }
 
 // delta 是待放组的期望位移，与单位法线 normal 均在组局部空间。无效输入保留原抓点。
@@ -103,12 +105,12 @@ inline constexpr std::size_t max_face_matches = 5;
                                                    Grip* matched_grip = nullptr) noexcept;
 
 struct GroundGrip {
-    std::size_t member;
-    LocalPoint offset; // 相对支撑成员中心的切向偏移，完整件自动取零，切削件取最低余料上的投影。
+    std::size_t member; // 地脚基准始终按自动抓取选定，手调经过接缝不切换基准。
+    LocalPoint offset; // 实际抓点相对地脚基准成员中心的切向偏移。
     Grip grip;
 };
 
-// 在最低一层实体上选择支撑点。同高时自动选靠近组中心的成员，手动选靠近抓点的实体。
+// 在最低一层实体上选择支撑点。手动抓点可沿同高实体移动，保留自动模式的地脚基准。
 [[nodiscard]] std::optional<GroundGrip> ground_grip(std::span<const PoseMember> members,
                                                     LocalPoint normal, double tolerance,
                                                     LocalRotation rotation,

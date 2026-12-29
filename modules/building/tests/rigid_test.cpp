@@ -53,8 +53,8 @@ int main() {
     const auto base = ground_grip(plate,{0,0,1},.001,settings.rotation);
     const auto rim = ground_grip(plate,{0,0,1},.001,settings.rotation,LocalPoint{0,1,0});
     check(std::popcount(mask(plate)) == 6 && base && base->member == 1 && base->offset == LocalPoint{}, __LINE__);
-    check(rim && rim->member == 2 && std::abs(rim->offset[0]) < 1.e-8 &&
-          rim->offset[1] == 10 && rim->offset[2] == 0, __LINE__);
+    check(rim && base && rim->member == base->member && std::abs(rim->offset[0]) < 1.e-8 &&
+          rim->offset[1] == 30 && rim->offset[2] == 0, __LINE__);
     plate[0].kind = 1;
     check(std::popcount(mask(plate)) == 12, __LINE__);
     plate[0].directed = true;
@@ -101,32 +101,67 @@ int main() {
         narrow.hit[2] = z;
         return align_face(rod,narrow,settings);
     };
-    check(along(-8) == LocalPoint{20,0,-40} && along(-5) == LocalPoint{20,0,-20} &&
-          along(2) == LocalPoint{20,0,0} && along(5) == LocalPoint{20,0,20} &&
+    check(along(-8) == LocalPoint{20,0,-40} && along(-5) == LocalPoint{20,0,-40} &&
+          along(4) == LocalPoint{20,0,0} && along(5) == LocalPoint{20,0,40} &&
           along(8) == LocalPoint{20,0,40}, __LINE__);
+    auto long_rod = rod;
+    long_rod[0].half[2] = 100;
+    for (int z : {-9,0,9}) {
+        narrow.hit[2] = z;
+        check(align_face(long_rod,narrow,settings) == LocalPoint{20,0,z*10.}, __LINE__);
+    }
     narrow.joined[2] = true;
     check(along(9) == LocalPoint{20,0,0}, __LINE__);
 
-    // 手调只改变抓点，跨过格心分界才换格。反转后仍抓原稿的同一端。
+    // 手调在实际贴合面上连续滑动，反转后仍能抓原稿的同一端。
     auto manual = settings;
+    manual.snap_radius = 0;
     manual.grip = LocalPoint{0,0,-1};
     Grip grip{};
-    check(align_face(rod,face,manual,nullptr,&grip) == LocalPoint{20,0,40} &&
-          grip.point == LocalPoint{-1,0,-.8} && grip.half == rod[0].half, __LINE__);
+    check(align_face(rod,face,manual,nullptr,&grip) == LocalPoint{20,0,50} &&
+          grip.point == LocalPoint{-1,0,-1} && grip.half == rod[0].half, __LINE__);
     auto reversed = rod;
     reversed[0].pose.rotation = manual.rotation = {1,0,0,0};
-    check(align_face(reversed,face,manual,nullptr,&grip) == LocalPoint{20,0,-40} &&
-          grip.point == LocalPoint{-1,0,-.8}, __LINE__);
+    check(align_face(reversed,face,manual,nullptr,&grip) == LocalPoint{20,0,-50} &&
+          grip.point == LocalPoint{-1,0,-1}, __LINE__);
     manual.rotation = settings.rotation;
     manual.grip = slide_grip(grip,{100,0,-11},{1,0,0});
-    check(align_face(rod,face,manual) == LocalPoint{20,0,20} &&
+    check(align_face(rod,face,manual) == LocalPoint{20,0,39} &&
           slide_grip(grip,{0,0,500},{1,0,0}) == LocalPoint{-1,0,-1} &&
           slide_grip(grip,{0,0,nan},{1,0,0}) == grip.point, __LINE__);
     auto trimmed = rod;
     trimmed[0].half[2] = 40;
     trimmed[0].start = 15;
     manual.grip = LocalPoint{};
-    check(align_face(trimmed,face,manual) == LocalPoint{20,0,5}, __LINE__);
+    check(align_face(trimmed,face,manual) == LocalPoint{20,0,0}, __LINE__);
+
+    // 主接点固定，跨越多个拼板接缝时，待放组位移和手动输入保持一致。
+    const MountFace top{{},cube[0].half,3,{0,0,10},{0,0,10}};
+    for (int i = -60; i <= 60; ++i) {
+        manual.grip = LocalPoint{.25,i/60.,0};
+        const auto moved = align_face(plate,top,manual);
+        check(moved && std::abs((*moved)[0]+62.5) < 1.e-8 &&
+              std::abs((*moved)[1]+20.+i*.5) < 1.e-8 && std::abs((*moved)[2]-10.) < 1.e-8, __LINE__);
+    }
+
+    // 两根切轴都靠近格心时吸附。超过半径后可连续移动到实体边缘。
+    auto magnet = manual;
+    magnet.snap_radius = 4;
+    magnet.grip = LocalPoint{.34,.6,0};
+    std::array<FaceMatch,1> match{};
+    check(face_matches(plate,top,magnet,match) == 1 && match[0].anchor &&
+          std::abs(match[0].offset[0]+70) < 1.e-8 && std::abs(match[0].offset[1]+40) < 1.e-8 &&
+          match[0].grip.point == *match[0].anchor, __LINE__);
+    magnet.grip = LocalPoint{0,0,.48};
+    check(align_face(rod,face,magnet) == LocalPoint{20,0,-20}, __LINE__);
+    magnet.grip = LocalPoint{0,0,.5};
+    check(align_face(rod,face,magnet) == LocalPoint{20,0,-25}, __LINE__);
+    magnet.grip = LocalPoint{0,0,.88};
+    check(align_face(rod,face,magnet) == LocalPoint{20,0,-40}, __LINE__);
+    magnet.grip = LocalPoint{0,0,1};
+    check(align_face(rod,face,magnet) == LocalPoint{20,0,-50}, __LINE__);
+    magnet.grip = LocalPoint{0,0,-.1};
+    check(align_face(trimmed,face,magnet) == LocalPoint{20,0,5}, __LINE__);
 
     // 竖直、倒置、斜向和带空洞的组合逐步上移，跨格时不得反跳。
     // 完整格列的常数候选解与显式枚举全部宿主接点对照。
@@ -196,7 +231,9 @@ int main() {
     const auto fit = align_face(gap,face,settings);
     check(fit && (*fit)[0] == 20 && std::abs((*fit)[1]) == 20, __LINE__);
     manual.grip = LocalPoint{1,1,0};
-    check(align_face(gap,face,manual) == LocalPoint{20,-20,0}, __LINE__);
+    check(align_face(gap,face,manual) == LocalPoint{20,-30,0}, __LINE__);
+    manual.grip = LocalPoint{0,.1,0};
+    check(align_face(gap,face,manual) == LocalPoint{20,-10,0}, __LINE__);
     const auto support = ground_grip(gap,{-1,0,0},0,settings.rotation);
     check(support && support->member == 2 && !ground_grip(gap,{},0,settings.rotation) &&
           !ground_grip(gap,{1,0,0},0,{},manual.grip), __LINE__);
