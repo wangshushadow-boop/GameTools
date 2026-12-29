@@ -8,7 +8,7 @@
 
 [星球](modules/planet/README.md)提供球面路径、局部坐标、三角分区、加权选点和[球网面积与汇流](modules/planet/README.md#球网面积与汇流)。[地貌](modules/terrain/README.md)提供空间路径、地表起伏、三维密度和有限范围挖填。两者可独立启用，也可用[空间索引筛选山脊](examples/planet_ridge.cpp)。新增[球面坡度与最陡下降边](modules/planet/README.md#球面坡度与最陡下降边)、球壳范围查询、累计汇水面积和[土层与水文算法](modules/terrain/README.md#土层与水文)，见[流域示例](examples/planet_basin.cpp)，待统一验证。
 
-按需分块可用 [Math 筛选与闭盒或球相交的块](modules/math/README.md#规则格网范围查询)，再用 [Voxel 查询块的采样范围或反查受影响的块](modules/voxel/README.md#共享格点与采样范围)。[联合示例](examples/chunk_region.cpp)演示如何核对八块交界的共享格点。
+按需分块可用 [Math 筛选与闭盒或球相交的块](modules/math/README.md#规则格网范围查询)，再用 Voxel [合并多个观察者的区块需求](modules/voxel/README.md#多观察者区块需求)、[查询块的采样范围或反查受影响的块](modules/voxel/README.md#共享格点与采样范围)。[联合示例](examples/chunk_region.cpp)演示如何核对八块交界的共享格点。
 
 [战斗](modules/combat/README.md)按输入快照计算混合伤害、穿透、护盾、治疗、格挡、招架、破防和削韧，并给出本步有效攻击时段。弹匣开火与装填会修改传入的弹匣状态。用[调参预览](examples/README.md#战斗调参和回放)比较窗口与消耗，用[双目标回放](examples/combat_sequence.cpp)验证多段命中和打断。
 
@@ -110,7 +110,7 @@ flowchart TD
 | [动作](modules/action/README.md) | 组间互斥、优先级打断、时间线、输入缓存、快照回退、连招与蓄力 | 已实现 |
 | [建造](modules/building/README.md) | 单件与批量施工计划 | 已实现选料与拼接、整组预占、接头配对与容量检查、刚体放置与姿态去重、端面与拖建投影、替换、拆除、拖建阵列和层级组合编辑 |
 | [结构破坏](modules/destruction/README.md) | 耐久、支撑和脱落分组 | 无向连通索引、有向衰减、整数分载和超载迭代。有向图复用与单接口分支对照已通过 [D7 回归](modules/destruction/tests/solver_test.cpp) |
-| [体素](modules/voxel/README.md) | 分块、局部编辑与连通性 | 批量差量、六面连通、球柱选格与受损格映射。材料盒与体素格互转、整盒清除已通过 [V6 回归](modules/voxel/tests/boxes_test.cpp) |
+| [体素](modules/voxel/README.md) | 分块、需求合并、局部编辑与连通性 | 批量差量、六面连通、球柱选格与受损格映射。材料盒与体素格互转、整盒清除已通过 [V6 回归](modules/voxel/tests/boxes_test.cpp) |
 | [星球](modules/planet/README.md) | 球面坐标、地表分区、坡度、选点与汇流 | 短弧与球壳范围、局部基准、切平面、邻接与插值、坡度与最陡下降边、顶点面积、单出口汇流、加权顺序与间距检查已实现 |
 | [地貌](modules/terrain/README.md) | 地表起伏与三维实体 | 空间折线最近点、平滑衰减、球壳密度、笔刷范围与挖填已实现，见[跨块密度测试](modules/terrain/tests/field_test.cpp) |
 

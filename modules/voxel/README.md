@@ -1,6 +1,6 @@
 # 体素
 
-[GameTools](../../README.md) · 链接 `GameTools::Voxel` 或聚合库 `GameTools::GameTools`。输入是离散单元坐标，物理尺寸、世界原点和引擎坐标转换由调用方决定。
+[GameTools](../../README.md) · 链接 `GameTools::Voxel` 或聚合库 `GameTools::GameTools`。单元使用离散坐标，区块需求使用距离平方。物理尺寸、世界原点和引擎坐标转换由调用方决定。
 
 | 已实现 | 公开头文件 | 验证 |
 | --- | --- | --- |
@@ -10,6 +10,7 @@
 | V4 范围选格 | [`<gametools/voxel/footprint.hpp>`](include/gametools/voxel/footprint.hpp) | [测试](tests/footprint_test.cpp) · [独立对照](../../tests/verification/checks/v4.cpp) |
 | V5 稀疏伤痕 | [`<gametools/voxel/cell_damage.hpp>`](include/gametools/voxel/cell_damage.hpp) | [测试](tests/cell_damage_test.cpp) · [战损示例](../../examples/siege_wall.cpp) |
 | V6 材料盒与材料格互转、整盒清除 | [`<gametools/voxel/boxes.hpp>`](include/gametools/voxel/boxes.hpp) | [穷举与边界测试](tests/boxes_test.cpp) |
+| V7 区块需求 | [`<gametools/voxel/demand.hpp>`](include/gametools/voxel/demand.hpp) | [分层、合并、优先级与续订测试](tests/demand_test.cpp) |
 
 ## 坐标与索引
 
@@ -43,6 +44,14 @@
 块长必须为正，`halo` 可以是任意非负层数。参数非法或所求范围的端点超出有符号 64 位时返回 `std::nullopt`。反查直接计算块号，避免因中间格点越界误拒合法块号。
 
 例如，块长 24、外扩 1 层时，块 `(0,0,0)` 的各轴均读取 −1 到 25 共 27 个格点。格点 `(-24,0,0)` 变更时，块号从 `(-2,-1,-1)` 到 `(-1,0,0)` 的八块都要刷新。批量变更时由调用方合并各点的结果。
+
+## 多观察者区块需求
+
+用 `ChunkBands::make(core, active, preload, cache)` 预计算四个非负递增半径的平方，允许相等。倒序、非有限值或正半径平方溢出、下溢均返回空。对每个观察者，将[闭球查询](../math/README.md#规则格网范围查询)的 `distance_squared` 传入 `observe`。分界归内圈，负值、非有限值或超出缓存圈不产生需求。调用方也可用 `ChunkPriority{tier, distance_squared, ahead}` 声明强制加载或前方预取，距离平方必须有限且非负。
+
+按块键调用 `merge`，各自保留最高优先级、最短距离和任意来源的前向标记。默认值可作合并起点，无效输入不改变已有需求。排序依次比较 `Required → Core → Active → Preload → Cache`、前向优先、近处优先。完全同级由调用方按块键定序。`subscribe(previous)` 仅在缓存圈要求已订阅，圈内各层直接纳入。各操作均为常数时间，无堆分配。几何查询、容器、装卸和网络提交归调用方。
+
+本次 Linux 离线对照使用 GCC 14.2、`-O3`，块边长 24 米，四个半径分别为 48、96、144、192 米。四名观察者的 11,170 条命中合并为 4,205 块，逐块优先级与次序一致。分层、合并、排序和续订共测 9 组，每组 60 批，单批均值的中位数从 1.252 毫秒变为 1.134 毫秒。未计入几何查询和引擎开销。
 
 ## 单元变化与面邻块
 

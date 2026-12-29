@@ -54,11 +54,11 @@ gametools_module_tests(Planet sphere grid path sampling slope drainage)
 gametools_module_tests(Terrain field path soil hydrology)
 gametools_module_tests(Destruction support topology damage stability footprint load collapse solver)
 gametools_module_tests(Building placement socket snap replacement batch stock pattern assembly rigid drag anchors poses projection)
-gametools_module_tests(Voxel chunk edit components footprint cell_damage boxes)
+gametools_module_tests(Voxel chunk demand edit components footprint cell_damage boxes)
 
 foreach(name IN ITEMS math.space math.spiral math.aabb_index math.geometry math.grid math.polygon math.obb
                       planet.sphere planet.grid planet.path planet.sampling planet.slope planet.drainage
-                      terrain.field terrain.path terrain.soil terrain.hydrology
+                      terrain.field terrain.path terrain.soil terrain.hydrology voxel.demand
                       destruction.footprint building.placement building.stock math.rotation math.spring
                       building.rigid building.drag building.anchors building.poses building.projection)
     if(TARGET ${name})
