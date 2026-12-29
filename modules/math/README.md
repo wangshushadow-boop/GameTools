@@ -10,6 +10,10 @@
 - `Vec3{x, y, z}` 默认为零向量。`Quat{x, y, z, w}` 的实部为 `w`，默认值 `{0, 0, 0, 1}` 表示恒等旋转。所有分量均为 `double`。
 - 使用右手主动旋转。绕单位轴 `u` 旋转 `θ` 时，四元数的向量部为 `u * sin(θ / 2)`，实部为 `cos(θ / 2)`。例如绕 +Y 旋转 π/2，前方 (0, 0, −1) 转向左方 (−1, 0, 0)。
 
+## 整数区间映射
+
+[`map_u32(sample, low, high)`](include/gametools/math/range.hpp) 取 32 位无符号样本与区间宽度乘积的高 32 位，再加下界。支持整个 `int32_t` 闭区间，反向区间返回 `std::nullopt`。样本由调用方提供。区间宽度无法整除 2³² 时，各桶的样本数最多相差一个。见[分桶边界测试](tests/range_test.cpp)。
+
 ## 基础几何
 
 [`geometry.hpp`](include/gametools/math/geometry.hpp) 的输入按三轴顺序排列，同一次计算使用相同的坐标系和长度单位即可。运算不分配堆内存。调用方选择交叠深度阈值，保证距离及其平方在 `double` 可表示的尺度内。见[几何边界用例](tests/geometry_test.cpp)。
