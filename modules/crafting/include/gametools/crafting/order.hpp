@@ -31,6 +31,12 @@ struct OrderPlan {
     }
 }
 
+// 同一工单的成品与退料互斥，多个工单互相独立。累加每种物品的最坏交付量。
+// 每张工单至少有一种结果。输入非空时必须与上限等长且不与其重叠，拒绝时不改上限。
+[[nodiscard]] bool reserve_delivery(std::span<std::int32_t> totals,
+                                    std::span<const std::int32_t> output,
+                                    std::span<const std::int32_t> refund) noexcept;
+
 // 使用已通过 plan_recipe 的明细，按扣料后的余量核对成品容量并封存投入与产出。
 // 各数组按同一物品索引等长排列，输出与其他数组不重叠。拒绝时不写输出。
 [[nodiscard]] OrderPlan plan_order_start(OrderStage stage, std::span<const RecipeLine> lines,

@@ -47,9 +47,9 @@ std::optional<std::size_t> minimum_clears(std::span<const Slot> slots,
 }
 
 std::optional<std::size_t> required_writes(std::span<const Slot> slots,
-    Incoming repeated, std::span<const Incoming> delivery) noexcept {
+    std::span<const Incoming> repeated, std::span<const Incoming> delivery) noexcept {
     if (delivery.size() > slots.size() || !std::all_of(slots.begin(), slots.end(), valid) ||
-        repeated.count < 0 || (repeated.count && (slots.empty() || repeated.limit <= 0)))
+        (!repeated.empty() && slots.empty()))
         return std::nullopt;
     auto free = std::size_t(std::count_if(slots.begin(), slots.end(), empty));
     std::size_t clears = 0, needed = 0;
@@ -66,40 +66,48 @@ std::optional<std::size_t> required_writes(std::span<const Slot> slots,
         if (single && kept) kept = 1;
         clears += stacks - kept;
         if (temporary) {
-            // 最后一批占满所有格。逐件接收的堆在此之前移走，格位可以复用。
+            // 常驻堆占满所有格。临时堆在此之前移走，格位可以复用。
             if (kept) ++free;
             else needed = std::max(needed, std::size_t{1});
         } else if (!kept) ++needed;
         return true;
     };
 
-    std::int32_t final_count = 0;
+    const auto contains = [](std::span<const Incoming> entries, std::uint32_t id) {
+        return std::any_of(entries.begin(), entries.end(), [id](auto entry) { return entry.item == id; });
+    };
     for (std::size_t i = 0; i < delivery.size(); ++i) {
         const auto& item = delivery[i];
-        if (item.count <= 0 || item.count > item.limit) return std::nullopt;
-        for (const auto& prior : delivery.first(i))
-            if (prior.item == item.item) return std::nullopt;
-        if (repeated.count && item.item == repeated.item) {
-            if (item.limit != repeated.limit) return std::nullopt;
-            final_count = item.count;
-        } else if (!include(item, false, false)) return std::nullopt;
+        if (item.count <= 0 || item.count > item.limit || contains(delivery.first(i), item.item))
+            return std::nullopt;
+        if (!contains(repeated, item.item) && !include(item, false, false)) return std::nullopt;
     }
 
-    auto writes = std::uint64_t(repeated.count);
-    if (repeated.count) {
-        // 每满一轮清一次，预先给最后一批同类来货留量。多堆时只有第一堆接收新增，
-        // 其他小堆会占用每轮容量，因此跨轮前至多保留一个能装下余量的堆。
-        const auto total = std::int64_t(repeated.count) + final_count;
-        const auto rounds = (total - 1) / repeated.limit;
-        repeated.count = std::int32_t(total - rounds * repeated.limit);
-        const bool temporary = !final_count && delivery.size() == slots.size();
-        if (!include(repeated, rounds || temporary, temporary)) return std::nullopt;
-        writes += std::uint64_t(rounds) + temporary;
+    std::size_t writes = 0, permanent = delivery.size();
+    for (std::size_t i = 0; i < repeated.size(); ++i) {
+        auto item = repeated[i];
+        if (item.count <= 0 || item.limit <= 0 || contains(repeated.first(i), item.item))
+            return std::nullopt;
+        std::int64_t total = item.count;
+        for (const auto& last : delivery) {
+            if (last.item != item.item) continue;
+            if (last.limit != item.limit) return std::nullopt;
+            total += last.count;
+        }
+        // 先逐类完成超出格数的临时堆，移走后复用同一格。末批同种材料只计一格。
+        const bool temporary = total == item.count && permanent >= slots.size();
+        if (total == item.count && !temporary) ++permanent;
+        const auto rounds = (total - 1) / item.limit;
+        const auto cost = std::uint64_t(item.count) + rounds + temporary;
+        if (cost > std::numeric_limits<std::size_t>::max() - writes) return std::nullopt;
+        writes += std::size_t(cost);
+        item.count = std::int32_t(total - rounds * item.limit);
+        if (!include(item, rounds || temporary, temporary)) return std::nullopt;
     }
     // 清除超量堆同时也腾出了格位，不能重复计数。
     const auto moves = std::max(clears, needed > free ? needed - free : 0);
     if (writes > std::numeric_limits<std::size_t>::max() - moves) return std::nullopt;
-    return moves + std::size_t(writes);
+    return moves + writes;
 }
 
 SlotStatus move_slot(Slot& from, Slot& to, std::int32_t amount) noexcept {

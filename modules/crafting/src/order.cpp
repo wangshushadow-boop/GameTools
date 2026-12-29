@@ -3,6 +3,20 @@
 
 namespace gametools::crafting {
 
+bool reserve_delivery(std::span<std::int32_t> totals, std::span<const std::int32_t> output,
+                      std::span<const std::int32_t> refund) noexcept {
+    if ((output.empty() && refund.empty()) || (!output.empty() && output.size() != totals.size()) ||
+        (!refund.empty() && refund.size() != totals.size())) return false;
+    const auto amount = [](auto items, std::size_t i) { return items.empty() ? 0 : items[i]; };
+    for (std::size_t i = 0; i < totals.size(); ++i) {
+        const auto a = amount(output, i), b = amount(refund, i);
+        if (totals[i] < 0 || a < 0 || b < 0 || std::max(a,b) > INT32_MAX - totals[i]) return false;
+    }
+    for (std::size_t i = 0; i < totals.size(); ++i)
+        totals[i] += std::max(amount(output, i), amount(refund, i));
+    return true;
+}
+
 OrderPlan plan_order_start(OrderStage stage, std::span<const RecipeLine> lines,
                            std::span<const std::int32_t> available, std::span<const std::int32_t> capacities,
                            std::span<std::int32_t> inputs, std::span<std::int32_t> outputs) noexcept {

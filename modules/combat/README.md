@@ -11,6 +11,7 @@
 | [collect_hit_slices](include/gametools/combat/hit_window.hpp) | 按动作进度求本步有效攻击时段，按窗口数线性计算 | [hit_window](tests/hit_window_test.cpp) |
 | [ticks_before](include/gametools/combat/periodic.hpp) | 常量时间计算周期效果的到期次数、首跳和下一跳时刻 | [periodic](tests/periodic_test.cpp) |
 | [qualifies_for_credit](include/gametools/combat/contribution.hpp) | 常量时间核对贡献者的生命代次、时限和距离 | [contribution](tests/contribution_test.cpp) |
+| [prefer_target](include/gametools/combat/target.hpp) | 对已筛选的目标按优先级、距离平方与稳定编号逐项择优。非有限或负距离无效，同分保留原目标 | [target](tests/target_test.cpp) |
 | [resolve_contact](include/gametools/combat/contact.hpp) | 加入防御与韧性判定，内部只调用一次 `resolve_strike` | [contact](tests/contact_test.cpp) |
 | [Magazine](include/gametools/combat/magazine.hpp) | `can_reload` 判断有缺口且有备弹，`auto_reload` 额外要求空匣。`use` 开火或开始换弹，完成换弹时用最新快照调用 `finish_reload` 扣备弹 | [magazine](tests/magazine_test.cpp) |
 | [Draw](include/gametools/combat/draw.hpp) | 按蓄力时长和最短比例计算进度、可松弦时刻与威力。最短阶段只给基础威力，之后线性增加额外威力 | [draw](tests/draw_test.cpp) |

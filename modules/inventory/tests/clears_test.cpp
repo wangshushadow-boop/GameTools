@@ -34,30 +34,40 @@ std::optional<std::size_t> enumerate(std::span<const Slot> bag, std::span<const 
 
 // 两格容器独立尝试下一步入库或移走任意一堆。每一步都需满足剩余预算。
 using Pair = std::array<Slot, 2>;
-bool reachable(Pair bag, Incoming item, std::span<const Incoming> delivery, std::size_t left) {
-    if (!item.count) {
+using Batch = std::array<Incoming, 2>;
+bool reachable(Pair bag, Batch items, std::span<const Incoming> delivery, std::size_t left) {
+    if (!items[0].count) std::swap(items[0], items[1]);
+    if (!items[0].count) {
         const auto cost = enumerate(bag, delivery);
         return cost && *cost <= left;
     }
-    const auto cost = required_writes(bag, item, delivery);
-    if (!cost || *cost > left || left < std::size_t(item.count)) return false;
-    int held = 0;
-    auto target = bag.size();
+    const auto batch = std::span(items).first(items[1].count ? 2 : 1);
+    const auto cost = required_writes(bag, batch, delivery);
+    if (!cost || *cost > left || left < std::size_t(items[0].count + items[1].count)) return false;
     for (std::size_t i = 0; i < bag.size(); ++i) {
         if (!bag[i].count) continue;
-        if (bag[i].item == item.item) {
+        auto cleared = bag;
+        cleared[i] = {};
+        if (reachable(cleared, items, delivery, left - 1)) return true;
+    }
+    for (std::size_t index = 0; index < batch.size(); ++index) {
+        const auto item = batch[index];
+        int held = 0;
+        auto target = bag.size();
+        for (std::size_t i = 0; i < bag.size(); ++i) {
+            if (!bag[i].count || bag[i].item != item.item) continue;
             held += bag[i].count;
             if (target == bag.size()) target = i;
         }
-        auto cleared = bag;
-        cleared[i] = {};
-        if (reachable(cleared, item, delivery, left - 1)) return true;
+        if (target == bag.size()) target = !bag[0].count ? 0 : 1;
+        if (held >= item.limit || (!held && bag[target].count)) continue;
+        auto next = bag;
+        next[target] = {item.item, bag[target].count + 1};
+        auto remaining = items;
+        --remaining[index].count;
+        if (reachable(next, remaining, delivery, left - 1)) return true;
     }
-    if (target == bag.size()) target = !bag[0].count ? 0 : 1;
-    if (held >= item.limit || (!held && bag[target].count)) return false;
-    bag[target] = {item.item, bag[target].count + 1};
-    --item.count;
-    return reachable(bag, item, delivery, left - 1);
+    return false;
 }
 } // namespace
 
@@ -97,23 +107,40 @@ int main() {
         }
 
     if (required_writes(bag, {}, std::array{Incoming{0, 8, 14}}) != 1 ||
-        required_writes(Pair{Slot{0, 1}, Slot{0, 1}}, {0, 8, 5}, {}) != 10 ||
-        required_writes(Pair{}, {0, 5, 3}, std::array{Incoming{0, 3, 3}}) != 7 ||
-        required_writes(Pair{}, {id, max, 1}, std::array{Incoming{id, 1, 1}}) != 2 * std::size_t(max) ||
-        required_writes(Pair{}, {id, max, max}, std::array{Incoming{id, max, max}}) != std::size_t(max) + 1)
+        required_writes(Pair{Slot{0, 1}, Slot{0, 1}}, std::array{Incoming{0, 8, 5}}, {}) != 10 ||
+        required_writes(Pair{}, std::array{Incoming{0, 5, 3}}, std::array{Incoming{0, 3, 3}}) != 7 ||
+        required_writes(Pair{}, std::array{Incoming{id, max, 1}}, std::array{Incoming{id, 1, 1}}) != 2 * std::size_t(max) ||
+        required_writes(Pair{}, std::array{Incoming{id, max, max}}, std::array{Incoming{id, max, max}}) != std::size_t(max) + 1)
         return 6;
-    if (required_writes({}, {0, 1, 2}, {}) || required_writes(bag, {0, -1, 1}, {}) ||
-        required_writes(bag, {0, 1, 0}, {}) || required_writes(bag, {7, 1, 2}, {}) ||
-        required_writes(bag, {0, 1, 3}, std::array{Incoming{0, 1, 1}}) ||
-        required_writes(bag, {0, 1, 3}, std::array{Incoming{0, 1, 3}, Incoming{0, 1, 3}}) ||
+    if (required_writes({}, std::array{Incoming{0, 1, 2}}, {}) || required_writes(bag, std::array{Incoming{0, -1, 1}}, {}) ||
+        required_writes(bag, std::array{Incoming{0, 1, 0}}, {}) || required_writes(bag, std::array{Incoming{7, 1, 2}}, {}) ||
+        required_writes(bag, std::array{Incoming{0, 1, 3}}, std::array{Incoming{0, 1, 1}}) ||
+        required_writes(bag, std::array{Incoming{0, 1, 3}}, std::array{Incoming{0, 1, 3}, Incoming{0, 1, 3}}) ||
         bag != before) return 7;
     for (auto a : choices) for (auto b : choices) for (int limit = 1; limit <= 4; ++limit)
         for (int count = 1; count <= 7; ++count) for (int final = 0; final <= limit; ++final) {
             const Pair state{a, b};
             const Incoming item{0, count, limit};
             const std::array delivery{final ? Incoming{0, final, limit} : Incoming{2, 1, 2}, Incoming{1, 2, 3}};
-            const auto budget = required_writes(state, item, delivery);
-            if (!budget || !reachable(state, item, delivery, *budget)) return 8;
+            const auto budget = required_writes(state, {&item, 1}, delivery);
+            if (!budget || !reachable(state, {item}, delivery, *budget)) return 8;
+        }
+    constexpr std::array units{Incoming{0, 3, 2}, Incoming{1, 1, 3}};
+    if (required_writes(Pair{}, units, {}) != 5 ||
+        required_writes(Pair{}, units, std::array{Incoming{0, 2, 2}, Incoming{1, 3, 3}}) != 7 ||
+        required_writes(Pair{}, units, std::array{Incoming{2, 1, 1}, Incoming{3, 1, 1}}) != 7 ||
+        required_writes(std::array{Slot{}}, units, {}) != 6 ||
+        required_writes(bag, std::array{units[0], units[0]}, {}) ||
+        required_writes(bag, units, std::array{Incoming{1, 1, 1}}) ||
+        required_writes(bag, std::array{Incoming{0, 0, 1}}, {})) return 9;
+    for (auto a : choices) for (auto b : choices) for (int x = 1; x <= 3; ++x)
+        for (int y = 1; y <= 3; ++y) for (unsigned mask = 0; mask < 4; ++mask) {
+            const Pair state{a, b};
+            const Batch items{Incoming{0, x, 2}, Incoming{1, y, 3}};
+            const Batch delivery{mask & 1 ? Incoming{0, 2, 2} : Incoming{2, 1, 1},
+                mask & 2 ? Incoming{1, 2, 3} : Incoming{3, 1, 1}};
+            const auto budget = required_writes(state, items, delivery);
+            if (!budget || !reachable(state, items, delivery, *budget)) return 10;
         }
     return 0;
 }

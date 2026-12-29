@@ -63,5 +63,13 @@ int main() {
     start = plan_order_start(Stage::Collected, lines, full, full, inputs, outputs);
     if (start.status != Status::Success || start.next != Stage::Running || inputs != full ||
         outputs != Counts{INT32_MAX, 0, 0}) return 10;
+    Counts total{};
+    if (!reserve_delivery(total, Counts{2, 0, 1}, Counts{1, 4, 0}) || total != Counts{2, 4, 1}) return 11;
+    if (!reserve_delivery(total, Counts{0, 1, 2}, {}) || !reserve_delivery(total, {}, Counts{1, 0, 2}) ||
+        total != Counts{3, 5, 5}) return 12;
+    const auto before = total;
+    if (reserve_delivery(total, {}, {}) || reserve_delivery(total, std::span(inputs).first(2), outputs) ||
+        reserve_delivery(total, Counts{1, 1, -1}, outputs) ||
+        reserve_delivery(total, Counts{1, 1, INT32_MAX}, {}) || total != before) return 13;
     return 0;
 }
