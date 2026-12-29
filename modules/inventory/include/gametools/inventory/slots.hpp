@@ -29,6 +29,11 @@ struct Incoming {
 [[nodiscard]] std::optional<std::size_t> minimum_clears(std::span<const Slot> slots,
     std::span<const Incoming> incoming) noexcept;
 
+// 逐件接收 repeated，再一次接收 delivery。预算包含每件一次写入及腾格次数，
+// 不含最后的整批写入。跨越上限时保守地先清到至多一堆。输入无效或不可行返回空值。
+[[nodiscard]] std::optional<std::size_t> required_writes(std::span<const Slot> slots,
+    Incoming repeated, std::span<const Incoming> delivery) noexcept;
+
 // 仅修改传入的候选格。所有操作失败时保留原值，同种物品应使用一致的堆叠规则。
 [[nodiscard]] SlotStatus move_slot(Slot& from, Slot& to, std::int32_t amount) noexcept;
 

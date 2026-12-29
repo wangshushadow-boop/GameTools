@@ -43,31 +43,63 @@ std::size_t keep_smallest(std::span<const Slot> slots, std::uint32_t item, std::
 
 std::optional<std::size_t> minimum_clears(std::span<const Slot> slots,
     std::span<const Incoming> incoming) noexcept {
-    if (incoming.size() > slots.size() || !std::all_of(slots.begin(), slots.end(), valid))
-        return std::nullopt;
-    const auto free = std::size_t(std::count_if(slots.begin(), slots.end(), empty));
-    std::size_t clears = 0, needed = 0;
-    for (std::size_t i = 0; i < incoming.size(); ++i) {
-        const auto& item = incoming[i];
-        if (item.count <= 0 || item.count > item.limit) return std::nullopt;
-        for (const auto& prior : incoming.first(i))
-            if (prior.item == item.item) return std::nullopt;
+    return required_writes(slots, {}, incoming);
+}
 
+std::optional<std::size_t> required_writes(std::span<const Slot> slots,
+    Incoming repeated, std::span<const Incoming> delivery) noexcept {
+    if (delivery.size() > slots.size() || !std::all_of(slots.begin(), slots.end(), valid) ||
+        repeated.count < 0 || (repeated.count && (slots.empty() || repeated.limit <= 0)))
+        return std::nullopt;
+    auto free = std::size_t(std::count_if(slots.begin(), slots.end(), empty));
+    std::size_t clears = 0, needed = 0;
+    const auto include = [&](Incoming item, bool single, bool temporary) {
         auto room = item.limit - item.count;
         std::size_t stacks = 0;
         for (const auto& slot : slots) {
             if (empty(slot) || slot.item != item.item) continue;
-            if (!slot.stackable) return std::nullopt;
+            if (!slot.stackable) return false;
             ++stacks;
             room = slot.count > room ? -1 : room - slot.count;
         }
-        const auto kept = room < 0 ? keep_smallest(slots, item.item, item.limit - item.count) : stacks;
+        auto kept = room < 0 ? keep_smallest(slots, item.item, item.limit - item.count) : stacks;
+        if (single && kept) kept = 1;
         clears += stacks - kept;
-        if (!kept) ++needed;
+        if (temporary) {
+            // 最后一批占满所有格。逐件接收的堆在此之前移走，格位可以复用。
+            if (kept) ++free;
+            else needed = std::max(needed, std::size_t{1});
+        } else if (!kept) ++needed;
+        return true;
+    };
+
+    std::int32_t final_count = 0;
+    for (std::size_t i = 0; i < delivery.size(); ++i) {
+        const auto& item = delivery[i];
+        if (item.count <= 0 || item.count > item.limit) return std::nullopt;
+        for (const auto& prior : delivery.first(i))
+            if (prior.item == item.item) return std::nullopt;
+        if (repeated.count && item.item == repeated.item) {
+            if (item.limit != repeated.limit) return std::nullopt;
+            final_count = item.count;
+        } else if (!include(item, false, false)) return std::nullopt;
     }
-    // 清空某种物品的最后一堆后，来货要重新占一格。每种来货至多保留一格即可，
-    // 其余格都能移走，因此缺格数与超量所需清理数取较大值即可同时满足两项约束。
-    return std::max(clears, needed > free ? needed - free : 0);
+
+    auto writes = std::uint64_t(repeated.count);
+    if (repeated.count) {
+        // 每满一轮清一次，预先给最后一批同类来货留量。多堆时只有第一堆接收新增，
+        // 其他小堆会占用每轮容量，因此跨轮前至多保留一个能装下余量的堆。
+        const auto total = std::int64_t(repeated.count) + final_count;
+        const auto rounds = (total - 1) / repeated.limit;
+        repeated.count = std::int32_t(total - rounds * repeated.limit);
+        const bool temporary = !final_count && delivery.size() == slots.size();
+        if (!include(repeated, rounds || temporary, temporary)) return std::nullopt;
+        writes += std::uint64_t(rounds) + temporary;
+    }
+    // 清除超量堆同时也腾出了格位，不能重复计数。
+    const auto moves = std::max(clears, needed > free ? needed - free : 0);
+    if (writes > std::numeric_limits<std::size_t>::max() - moves) return std::nullopt;
+    return moves + std::size_t(writes);
 }
 
 SlotStatus move_slot(Slot& from, Slot& to, std::int32_t amount) noexcept {

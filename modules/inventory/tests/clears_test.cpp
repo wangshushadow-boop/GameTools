@@ -8,7 +8,7 @@ using namespace gametools::inventory;
 using Bag = std::array<Slot, 4>;
 
 // 小容器穷举每个可移走的子集，独立核对保留量和新堆需要的格数。
-std::optional<std::size_t> enumerate(const Bag& bag, std::span<const Incoming> incoming) {
+std::optional<std::size_t> enumerate(std::span<const Slot> bag, std::span<const Incoming> incoming) {
     std::optional<std::size_t> best;
     for (unsigned mask = 0; mask < (1u << bag.size()); ++mask) {
         const auto steps = std::size_t(std::popcount(mask));
@@ -30,6 +30,34 @@ std::optional<std::size_t> enumerate(const Bag& bag, std::span<const Incoming> i
         if (fits) best = steps;
     }
     return best;
+}
+
+// 两格容器独立尝试下一步入库或移走任意一堆。每一步都需满足剩余预算。
+using Pair = std::array<Slot, 2>;
+bool reachable(Pair bag, Incoming item, std::span<const Incoming> delivery, std::size_t left) {
+    if (!item.count) {
+        const auto cost = enumerate(bag, delivery);
+        return cost && *cost <= left;
+    }
+    const auto cost = required_writes(bag, item, delivery);
+    if (!cost || *cost > left || left < std::size_t(item.count)) return false;
+    int held = 0;
+    auto target = bag.size();
+    for (std::size_t i = 0; i < bag.size(); ++i) {
+        if (!bag[i].count) continue;
+        if (bag[i].item == item.item) {
+            held += bag[i].count;
+            if (target == bag.size()) target = i;
+        }
+        auto cleared = bag;
+        cleared[i] = {};
+        if (reachable(cleared, item, delivery, left - 1)) return true;
+    }
+    if (target == bag.size()) target = !bag[0].count ? 0 : 1;
+    if (held >= item.limit || (!held && bag[target].count)) return false;
+    bag[target] = {item.item, bag[target].count + 1};
+    --item.count;
+    return reachable(bag, item, delivery, left - 1);
 }
 } // namespace
 
@@ -66,6 +94,26 @@ int main() {
                 const std::array incoming{Incoming{0, 1, x}, Incoming{1, 1, y}, Incoming{2, 1, 1}};
                 if (minimum_clears(state, incoming) != enumerate(state, incoming)) return 5;
             }
+        }
+
+    if (required_writes(bag, {}, std::array{Incoming{0, 8, 14}}) != 1 ||
+        required_writes(Pair{Slot{0, 1}, Slot{0, 1}}, {0, 8, 5}, {}) != 10 ||
+        required_writes(Pair{}, {0, 5, 3}, std::array{Incoming{0, 3, 3}}) != 7 ||
+        required_writes(Pair{}, {id, max, 1}, std::array{Incoming{id, 1, 1}}) != 2 * std::size_t(max) ||
+        required_writes(Pair{}, {id, max, max}, std::array{Incoming{id, max, max}}) != std::size_t(max) + 1)
+        return 6;
+    if (required_writes({}, {0, 1, 2}, {}) || required_writes(bag, {0, -1, 1}, {}) ||
+        required_writes(bag, {0, 1, 0}, {}) || required_writes(bag, {7, 1, 2}, {}) ||
+        required_writes(bag, {0, 1, 3}, std::array{Incoming{0, 1, 1}}) ||
+        required_writes(bag, {0, 1, 3}, std::array{Incoming{0, 1, 3}, Incoming{0, 1, 3}}) ||
+        bag != before) return 7;
+    for (auto a : choices) for (auto b : choices) for (int limit = 1; limit <= 4; ++limit)
+        for (int count = 1; count <= 7; ++count) for (int final = 0; final <= limit; ++final) {
+            const Pair state{a, b};
+            const Incoming item{0, count, limit};
+            const std::array delivery{final ? Incoming{0, final, limit} : Incoming{2, 1, 2}, Incoming{1, 2, 3}};
+            const auto budget = required_writes(state, item, delivery);
+            if (!budget || !reachable(state, item, delivery, *budget)) return 8;
         }
     return 0;
 }
