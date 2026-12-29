@@ -2,7 +2,11 @@
 
 [GameTools](../../README.md) · [公开接口](include/gametools/action/action.hpp) · [示例](../../examples/action.cpp) · [单测](tests/action_test.cpp) · [计时](../../tests/verification/benchmarks/action.cpp)
 
-链接 `GameTools::Action`。动作规则只接收整数、位掩码和调用方自备的 `Slot` 数组。动画、物理、状态复制、输入采样、消耗、冷却和伤害由游戏处理。全部入口均为 `noexcept`，无全局状态和堆分配。
+链接 `GameTools::Action`。动画、物理、状态复制、输入采样、消耗、冷却和伤害由游戏处理。全部入口均为 `noexcept`，无全局状态和堆分配。
+
+## 交互目标选择
+
+游戏筛选候选目标，逐项将可执行性和距离平方传给 [`prefer_interaction`](include/gametools/action/interaction.hpp)。首项比较时传 `std::nullopt`。返回 `true` 时用候选替换当前项。可执行项优先，同类选较近者，等距保留先到者。负数或非有限距离无效。若所有目标都不可执行，游戏仍能用最近一项解释原因。执行前由游戏重新校验权限和目标状态。
 
 ## 连招与蓄力
 

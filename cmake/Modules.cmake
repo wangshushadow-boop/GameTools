@@ -28,7 +28,7 @@ gametools_module(Skill eligibility.cpp grants.cpp)
 gametools_module(Quest progress.cpp)
 gametools_module(Economy trade.cpp)
 gametools_module(Loot draw.cpp)
-gametools_module(Action action.cpp combo.cpp)
+gametools_module(Action action.cpp combo.cpp interaction.cpp)
 
 if(NOT gametools_enabled)
     message(FATAL_ERROR "GameTools 至少需要启用一个模块")

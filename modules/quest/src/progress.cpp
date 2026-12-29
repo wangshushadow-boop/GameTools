@@ -44,4 +44,14 @@ QuestResult advance(std::int32_t target, QuestState state, QuestEvent event) noe
     return {QuestStatus::InvalidTransition, state, false, false};
 }
 
+QuestResult credit_once(std::int32_t target, QuestState state, std::uint64_t last_operation,
+                        std::uint64_t operation, std::int32_t delta) noexcept {
+    if (!operation) return {QuestStatus::InvalidInput, state, false, false};
+    const auto plan = advance(target, state, {EventKind::Progress, delta});
+    if (plan.status != QuestStatus::Success) return plan;
+    if (operation <= last_operation) return {QuestStatus::Duplicate, state, false, false};
+    if (state.stage != Stage::Active) return {QuestStatus::InvalidTransition, state, false, false};
+    return plan;
+}
+
 } // namespace gametools::quest

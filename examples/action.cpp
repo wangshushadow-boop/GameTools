@@ -1,4 +1,5 @@
 #include <gametools/action/action.hpp>
+#include <gametools/action/interaction.hpp>
 #include <array>
 
 int main() {
@@ -14,7 +15,9 @@ int main() {
 
     if (!start(slots, attack, grounded).accepted()) return 2;
     if (decide(slots, equip, grounded, {}, BufferMode::OnConflict).status != Status::Buffered) return 3;
-    if (offer(slots, 1, {equip.id, equip.priority, 700, 42}, 0) != Status::Success) return 4;
+    // 最近的物品 41 无法穿戴，选择较远的可用物品 42。
+    const auto target = prefer_interaction({true, 4}, InteractionRank{false, 1}) ? 42u : 41u;
+    if (offer(slots, 1, {equip.id, equip.priority, 700, target}, 0) != Status::Success) return 4;
     if (advance(slots, 0, 200) != Status::Advanced) return 5;
     if (start(slots, evade, grounded, cancel_attack).status != Status::Interrupted) return 6;
 

@@ -26,10 +26,10 @@
 | [周期与触发](combat_effects.cpp) | Combat | 刷新、到期、驱散、持续治疗、吸血与反伤由调用方组合 |
 | [资源](resource_harvest.cpp) | `GameTools::Resource` | 有限采集与耗尽刷新 |
 | [技能](skill_eligibility.cpp) | `GameTools::Skill` | 学习与释放条件、成本和等待时间 |
-| [任务](quest_progress.cpp) | `GameTools::Quest` | 接单、累计、达标和交单 |
+| [任务](quest_progress.cpp) | `GameTools::Quest` | 接单、按已确认操作去重、累计、达标和交单 |
 | [经济与交易](economy_trade.cpp) | `GameTools::Economy` | 整单报价、费用与余额检查 |
 | [掉落](loot_draw.cpp) | `GameTools::Loot` | 权重总和与整数票号选择 |
-| [动作](action.cpp) | `GameTools::Action` | 缓存换装，在取消窗口内闪避打断攻击，完成后开始换装并验证快照回退 |
+| [动作](action.cpp) | `GameTools::Action` | 选择可用目标、缓存换装，在取消窗口内闪避打断攻击，完成后开始换装并验证快照回退 |
 | [锯木与换装](workshop.cpp) | Crafting、Inventory、Equipment | 满包暂留木板，腾位后只领一次，换装交还旧件 |
 | [装备与命中](equipped_hit.cpp) | Attributes、Combat | 反复穿脱不叠加属性，按当前生命扣减 |
 | [首次出航](first_journey.cpp) | Inventory、Crafting、Skill、Resource、Quest、Loot、Economy | 采集、交单、交易、学习、模拟购星与生产的独立账目 |

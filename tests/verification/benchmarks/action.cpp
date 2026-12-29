@@ -1,5 +1,6 @@
 #include "benchmark.hpp"
 #include <gametools/action/action.hpp>
+#include <gametools/action/interaction.hpp>
 #include <array>
 #include <cstdio>
 
@@ -51,5 +52,18 @@ int main() {
     if (benchmark::measure(m, cycle, [](int sum) { return sum == 3 * calls; })) return 5;
     std::printf("action.cycle groups=2 median_ns=%.2f p95_ns=%.2f new_calls=%zu checksum=%d\n",
                 m.median_us * 1000 / calls, m.p95_us * 1000 / calls, m.allocations, 3 * calls);
+
+    // 按距离递减检查候选。最近一项不可用，最终应保留次近项。
+    const auto scan = [] {
+        std::optional<InteractionRank> best;
+        for (int i = calls; i > 0; --i) {
+            const InteractionRank candidate{i % 2 == 0, double(i * i)};
+            if (prefer_interaction(candidate, best)) best = candidate;
+        }
+        return best;
+    };
+    if (benchmark::measure(m, scan, [](auto best) { return best && best->available && best->distance_squared == 4; })) return 6;
+    std::printf("action.interaction candidates=%d median_us=%.3f p95_us=%.3f new_calls=%zu\n",
+                calls, m.median_us, m.p95_us, m.allocations);
     return 0;
 }

@@ -43,5 +43,28 @@ int main() {
         !unchanged({}, {static_cast<EventKind>(99)}, Status::InvalidInput)) return 7;
     const auto exact = advance(INT32_MAX, {Stage::Active, INT32_MAX - 1}, progress);
     if (!exact.became_ready || exact.next != QuestState{Stage::Ready, INT32_MAX}) return 8;
+
+    // 接单前的操作、重发和更早的旧操作均不得增加进度或重发达标通知。
+    const auto rejected = [](QuestState state, std::uint64_t operation, int delta, Status expected) {
+        const auto result = credit_once(3, state, 12, operation, delta);
+        return result.status == expected && result.next == state && !result.became_ready && !result.claim_requested;
+    };
+    const auto step = credit_once(3, start.next, 9, 12, 2);
+    if (step.status != Status::Success || step.next != QuestState{Stage::Active, 2} ||
+        step.became_ready || step.claim_requested) return 9;
+    if (!rejected(start.next, 11, 1, Status::Duplicate) ||
+        !rejected(step.next, 12, INT32_MAX, Status::Duplicate) ||
+        !rejected(ready.next, 12, 1, Status::Duplicate)) return 10;
+    if (!rejected(step.next, 0, 1, Status::InvalidInput) ||
+        !rejected(step.next, 13, 0, Status::InvalidInput) ||
+        !rejected(step.next, 13, -1, Status::InvalidInput) ||
+        !rejected({Stage::Active, 3}, 13, 1, Status::InvalidInput) ||
+        !rejected({}, 13, 1, Status::InvalidTransition) ||
+        !rejected(ready.next, 13, 1, Status::InvalidTransition) ||
+        !rejected({Stage::Claimed, 3}, 13, 1, Status::InvalidTransition)) return 11;
+    const auto finish = credit_once(3, step.next, 12, UINT64_MAX, INT32_MAX);
+    if (finish.status != Status::Success || finish.next != ready.next ||
+        !finish.became_ready || finish.claim_requested) return 12;
+    if (credit_once(3, finish.next, UINT64_MAX, 1, 1).status != Status::Duplicate) return 13;
     return 0;
 }
