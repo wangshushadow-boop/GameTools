@@ -1,6 +1,7 @@
 #include <gametools/crafting/recipe.hpp>
 #include <SafeInt.hpp>
 #include <algorithm>
+#include <functional>
 
 namespace gametools::crafting {
 namespace {
@@ -35,19 +36,36 @@ bool fits(std::span<const Ingredient> items, std::int32_t batches, std::size_t s
 
 } // namespace
 
-std::int32_t max_batches(std::span<const std::int32_t> units,
-                         std::span<const std::int32_t> available,
-                         std::int32_t output_per_batch, std::int32_t output_room) noexcept {
-    if (units.size() != available.size() || output_per_batch <= 0 || output_room <= 0) return 0;
-    auto limit = output_room / output_per_batch;
+BatchQuote quote_batches(std::span<const std::int32_t> units, std::span<const std::int32_t> available,
+                         std::int32_t batches, std::int32_t output_per_batch,
+                         std::int32_t output_room, std::span<std::int32_t> costs) noexcept {
+    constexpr BatchQuote invalid{RecipeStatus::InvalidInput, 0};
+    const auto size = units.size();
+    if (!size || size != available.size() || batches <= 0 || output_per_batch <= 0 || output_room < 0)
+        return invalid;
+    if (costs.size() < size) return {RecipeStatus::BufferTooSmall, 0};
+    const auto overlaps = [&](const auto input) {
+        std::less<const std::int32_t*> less;
+        return less(costs.data(), input.data() + size) && less(input.data(), costs.data() + size);
+    };
+    if (overlaps(units) || overlaps(available)) return invalid;
+
+    const auto room = output_room / output_per_batch;
+    const auto limit = INT32_MAX / batches;
+    if (output_per_batch > limit) return {RecipeStatus::Overflow, 0};
+    auto maximum = room;
     bool consumes = false;
-    for (std::size_t i = 0; i < units.size(); ++i) {
-        if (units[i] < 0 || available[i] < 0) return 0;
+    for (std::size_t i = 0; i < size; ++i) {
+        if (units[i] < 0 || available[i] < 0) return invalid;
+        if (units[i] > limit) return {RecipeStatus::Overflow, 0};
         if (!units[i]) continue;
         consumes = true;
-        limit = std::min(limit, available[i] / units[i]);
+        maximum = std::min(maximum, available[i] / units[i]);
     }
-    return consumes ? limit : 0;
+    if (!consumes) return invalid;
+    for (std::size_t i = 0; i < size; ++i) costs[i] = units[i] * batches;
+    if (batches > room) return {RecipeStatus::NoCapacity, maximum};
+    return {batches > maximum ? RecipeStatus::InsufficientMaterials : RecipeStatus::Success, maximum};
 }
 
 RecipeResult plan_recipe(std::span<const Ingredient> inputs, std::span<const Ingredient> outputs,

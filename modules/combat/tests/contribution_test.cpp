@@ -24,5 +24,21 @@ int main() {
             qualifies_for_credit({1, 1, 0., 2., 0., bad, closed})) return 4;
     }
     if (!qualifies_for_credit({1, 1, 0., 0., 0., 0., closed}) || !qualifies_for_credit(edge)) return 5;
+    // 同一份命中分别试算日常清理与击败结算，整秒、整数距离用独立判据对照。
+    for (const auto deadline : {open, closed}) {
+        for (int life = 0; life <= 3; ++life) for (int current = 0; current <= 3; ++current) {
+            const bool same = life > 0 && life == current;
+            for (int radius = 0; radius <= 8; ++radius) for (int d = 0; d <= 10; ++d) {
+                for (int at = 0; at <= 16; ++at) {
+                    const Contribution hit{life, current, double(at), 15., double(d*d), double(radius*radius), deadline};
+                    const bool alive = same && at < (deadline == closed ? 16 : 15);
+                    if (hit.same_life() != same || qualifies_for_credit(hit) != (alive && d <= radius)) return 6;
+                    auto pending = hit;
+                    pending.distance_squared = 0.;
+                    if (qualifies_for_credit(pending) != alive) return 7;
+                }
+            }
+        }
+    }
     return 0;
 }

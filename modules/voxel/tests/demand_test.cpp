@@ -35,7 +35,8 @@ int main() {
                               d <= 9*step*step ? T::Preload : T::Cache;
             const auto p = bands->observe(d);
             check(p && *p == ChunkPriority{tier, double(d), false} &&
-                  p->subscribe(true) && p->subscribe(false) == (tier <= T::Preload), __LINE__);
+                  p->retain(true) && p->retain(false) == (tier <= T::Preload) &&
+                  p->requires_installation() == (tier <= T::Active), __LINE__);
         }
     }
 
@@ -65,9 +66,27 @@ int main() {
             }
         }
     }
+    // 逐个对照已有块分布与窗口余量。缓存圈只续留，已安装块不挤占新块名额。
+    for (unsigned mask = 0; mask < (1u << demands.size()); ++mask) {
+        for (std::size_t window = 0; window <= demands.size(); ++window) {
+            std::size_t waiting = 0, remaining = window;
+            for (std::size_t i = 0; i < demands.size(); ++i) {
+                const bool resident = mask & (1u << i);
+                const auto& p = demands[i];
+                const bool expected = resident || (p.tier < T::Cache && ++waiting <= window);
+                const bool keep = p.retain(resident, remaining);
+                check(keep == expected && p.requires_installation() == (p.tier <= T::Active), __LINE__);
+                if (keep && !resident) --remaining;
+            }
+            check(remaining == window - std::min(waiting, window), __LINE__);
+        }
+    }
     auto retained = demands.back();
-    for (const double invalid : {-1., nan, inf}) retained.merge({T::Required, invalid, true});
-    retained.merge({static_cast<T>(255), 0., true});
+    for (const auto& invalid : std::array<ChunkPriority, 4>{{
+             {T::Required, -1., true}, {T::Active, nan, true}, {T::Preload, inf, true}, {static_cast<T>(255), 0., true}}}) {
+        retained.merge(invalid);
+        check(!invalid.retain(true) && !invalid.retain(false) && !invalid.requires_installation(), __LINE__);
+    }
     check(retained == demands.back(), __LINE__);
     return failures ? 1 : 0;
 }

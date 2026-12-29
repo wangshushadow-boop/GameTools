@@ -4,13 +4,13 @@
 
 **当前可用**　[建造](modules/building/README.md)支持定长选料与拼接、接头吸附、占位检查、改建、蓝图批量放置、拖建阵列和层级组合编辑。[结构破坏](modules/destruction/README.md)计算构件与接头耐久、有向支撑、简化分载和连锁脱落。[体素](modules/voxel/README.md)支持分块、批量编辑、范围命中、稀疏伤痕和跨块连通片。[背包](modules/inventory/README.md)支持堆栈转移、多物品批量增减和多格整理。[空间数学](modules/math/README.md)提供双精度向量、对数螺线、四元数、归一化和旋转。静态 AABB 空间索引、包围盒相交、线段与球体求交、点到盒距离、凸多边形裁剪与差集、有向面积和形心、[有向包围盒与接触几何](modules/math/README.md#有向包围盒与接触几何)已通过 Win64 Release 单元测试。
 
-[合成](modules/crafting/README.md)、[装备](modules/equipment/README.md)和[属性](modules/attributes/README.md)可以组合制作、换装和属性预览。[资源](modules/resource/README.md)、[技能](modules/skill/README.md)、[任务](modules/quest/README.md)、[经济](modules/economy/README.md)和[掉落](modules/loot/README.md)提供采集、学习、交付、报价及整数票号抽样。
+[合成](modules/crafting/README.md)、[装备](modules/equipment/README.md)和[属性](modules/attributes/README.md)可以组合制作、换装和属性预览。独立成品仓使用 `quote_batches` 一次核算最大批数、整批耗料和拒绝原因。[资源](modules/resource/README.md)、[技能](modules/skill/README.md)、[任务](modules/quest/README.md)、[经济](modules/economy/README.md)和[掉落](modules/loot/README.md)提供采集、学习、交付、报价及整数票号抽样。
 
 [星球](modules/planet/README.md)提供球面路径、局部坐标、三角分区、加权选点和[球网面积与汇流](modules/planet/README.md#球网面积与汇流)。[地貌](modules/terrain/README.md)提供空间路径、地表起伏、三维密度和有限范围挖填。两者可独立启用，也可用[空间索引筛选山脊](examples/planet_ridge.cpp)。新增[球面坡度与最陡下降边](modules/planet/README.md#球面坡度与最陡下降边)、球壳范围查询、累计汇水面积和[土层与水文算法](modules/terrain/README.md#土层与水文)，见[流域示例](examples/planet_basin.cpp)，待统一验证。
 
-按需分块可用 [Math 筛选与闭盒或球相交的块](modules/math/README.md#规则格网范围查询)，再用 Voxel [合并多个观察者的区块需求](modules/voxel/README.md#多观察者区块需求)、[查询块的采样范围或反查受影响的块](modules/voxel/README.md#共享格点与采样范围)。[联合示例](examples/chunk_region.cpp)演示如何核对八块交界的共享格点。
+按需分块可用 [Math 筛选与闭盒或球相交的块](modules/math/README.md#规则格网范围查询)，再用 Voxel [合并多个观察者的区块需求并判断窗口保留与安装](modules/voxel/README.md#多观察者区块需求)、[查询块的采样范围或反查受影响的块](modules/voxel/README.md#共享格点与采样范围)。[联合示例](examples/chunk_region.cpp)演示如何核对八块交界的共享格点。
 
-[战斗](modules/combat/README.md)按输入快照计算混合伤害、穿透、护盾、治疗、格挡、招架、破防和削韧，并给出本步有效攻击时段。弹匣开火与装填会修改传入的弹匣状态。用[调参预览](examples/README.md#战斗调参和回放)比较窗口与消耗，用[双目标回放](examples/combat_sequence.cpp)验证多段命中和打断。
+[战斗](modules/combat/README.md)按输入快照计算混合伤害、穿透、护盾、治疗、格挡、招架、破防和削韧，并给出本步有效攻击时段。[贡献资格](modules/combat/README.md#贡献资格)按生命代次、截止时刻与距离过滤。弹匣开火与装填会修改传入的弹匣状态。用[调参预览](examples/README.md#战斗调参和回放)比较窗口与消耗，用[双目标回放](examples/combat_sequence.cpp)验证多段命中和打断。
 
 [动作](modules/action/README.md)支持多组互斥、标签准入、取消窗口、优先级打断、时间线、限时输入缓存和快照回退。游戏负责应用动画、位移和业务效果。
 

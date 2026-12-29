@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -23,14 +24,19 @@ struct ChunkPriority {
 
     // 只合并同一块。不同观察者可分别贡献最高优先级、最短距离和前向标记。
     void merge(ChunkPriority other) noexcept {
-        if (other.tier > ChunkTier::Cache || other.distance_squared < 0 || !std::isfinite(other.distance_squared)) return;
+        if (!other.valid()) return;
         tier = std::min(tier, other.tier);
         distance_squared = std::min(distance_squared, other.distance_squared);
         ahead |= other.ahead;
     }
 
-    [[nodiscard]] bool subscribe(bool previous) const noexcept {
-        return tier <= ChunkTier::Preload || (tier == ChunkTier::Cache && previous);
+    // 已有块保留到缓存圈，不占暂存窗口。新块按优先级使用剩余额度，省略时不限数量。
+    [[nodiscard]] bool retain(bool resident, std::size_t remaining = std::numeric_limits<std::size_t>::max()) const noexcept {
+        return valid() && (resident || (remaining && tier <= ChunkTier::Preload));
+    }
+
+    [[nodiscard]] bool requires_installation() const noexcept {
+        return valid() && tier <= ChunkTier::Active;
     }
 
     bool operator==(const ChunkPriority&) const noexcept = default;
@@ -38,6 +44,11 @@ struct ChunkPriority {
         if (tier != other.tier) return tier < other.tier;
         if (ahead != other.ahead) return ahead;
         return distance_squared < other.distance_squared;
+    }
+
+private:
+    [[nodiscard]] bool valid() const noexcept {
+        return tier <= ChunkTier::Cache && distance_squared >= 0 && std::isfinite(distance_squared);
     }
 };
 

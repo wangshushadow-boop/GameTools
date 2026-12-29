@@ -22,7 +22,7 @@ gametools_module(Voxel chunk.cpp demand.cpp edit.cpp components.cpp footprint.cp
 gametools_module(Crafting recipe.cpp order.cpp)
 gametools_module(Attributes value.cpp)
 gametools_module(Equipment loadout.cpp)
-gametools_module(Combat strike.cpp heal.cpp contact.cpp hit_window.cpp periodic.cpp magazine.cpp bow_draw.cpp contribution.cpp)
+gametools_module(Combat strike.cpp heal.cpp contact.cpp hit_window.cpp periodic.cpp magazine.cpp bow_draw.cpp)
 gametools_module(Resource harvest.cpp)
 gametools_module(Skill eligibility.cpp grants.cpp)
 gametools_module(Quest progress.cpp)

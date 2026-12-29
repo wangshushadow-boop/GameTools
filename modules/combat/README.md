@@ -66,7 +66,7 @@ const auto result = resolve_contact(strike, before, defender, impact);
 
 `qualifies_for_credit` 要求命中时和结算时的生命代次相同且为正。结算时刻和截止时刻取同一时间轴的秒数。距离平方与奖励半径平方用相同单位，恰好在半径上仍有效。以上四个量须为非负有限数。非法输入返回 `false`，不更改快照。
 
-例如 `qualifies_for_credit({3, 3, 15., 15., 25., 25., Deadline::Inclusive})` 在截止时刻仍有效。改用 `Deadline::Exclusive` 时已过期。只清理过期贡献时可将两个距离平方都设为零，等结算时再读取现场距离。游戏决定是否在场、任务归属、是否授奖和如何去重。
+例如 `qualifies_for_credit({3, 3, 15., 15., 25., 25., Deadline::Inclusive})` 在截止时刻仍有效。改用 `Deadline::Exclusive` 时已过期。只清理过期贡献时可将两个距离平方都设为零，等结算时再读取现场距离。若同一命中记录还包含不受该时限约束的资格，可单独用 `Contribution::same_life()` 核对正生命代次。游戏决定是否在场、任务归属、是否授奖和如何去重。
 
 ## 时间线与调参
 

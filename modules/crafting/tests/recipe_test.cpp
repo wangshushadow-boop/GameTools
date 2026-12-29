@@ -1,18 +1,53 @@
 #include <gametools/crafting/recipe.hpp>
 #include <array>
 
+namespace {
+using namespace gametools::crafting;
+using Counts = std::array<std::int32_t, 3>;
+
+bool check_batches() {
+    constexpr Counts cost{2, 0, 3};
+    std::array<std::int32_t, 4> amounts{0, 0, 0, -1};
+    // 用逐批试做对照上限和拒绝顺序。仓满且缺料时先报仓满。
+    for (int a = 0; a <= 10; ++a) for (int b = 0; b <= 15; ++b)
+        for (int yield = 1; yield <= 3; ++yield) for (int room = 0; room <= 15; ++room) {
+            const Counts stock{a, 0, b};
+            int maximum = 0;
+            for (int i = 1; i * yield <= room && i * 2 <= a && i * 3 <= b; ++i) maximum = i;
+            for (int n = 1; n <= 6; ++n) {
+                const auto quote = quote_batches(cost, stock, n, yield, room, amounts);
+                const auto expected = n * yield > room ? RecipeStatus::NoCapacity :
+                    n > maximum ? RecipeStatus::InsufficientMaterials : RecipeStatus::Success;
+                if (quote.status != expected || quote.maximum != maximum ||
+                    amounts != decltype(amounts){2 * n, 0, 3 * n, -1} || stock != Counts{a, 0, b}) return false;
+            }
+        }
+
+    const Counts one{1, 0, 0}, stock{INT32_MAX, 0, 0};
+    const auto full = quote_batches(one, stock, INT32_MAX, 1, INT32_MAX, amounts);
+    if (full.maximum != INT32_MAX || full.status != RecipeStatus::Success ||
+        amounts != decltype(amounts){INT32_MAX, 0, 0, -1}) return false;
+    const auto before = amounts;
+    const auto invalid = [&](Counts units, Counts held, int n, int yield, int room) {
+        const auto result = quote_batches(units, held, n, yield, room, amounts);
+        return result.status == RecipeStatus::InvalidInput && !result.maximum;
+    };
+    if (!invalid({}, stock, 1, 1, 1) || !invalid({1, 0, -1}, stock, 1, 1, 1) ||
+        !invalid(cost, {4, -1, 4}, 1, 1, 1) || !invalid(cost, stock, 0, 1, 1) ||
+        !invalid(cost, stock, 1, 0, 1) || !invalid(cost, stock, 1, 1, -1)) return false;
+    return quote_batches(cost, {}, 1, 1, 1, amounts).status == RecipeStatus::InvalidInput &&
+        quote_batches(cost, stock, 1, 1, 1, std::span{amounts}.first(2)).status == RecipeStatus::BufferTooSmall &&
+        quote_batches(cost, std::span{amounts}.first(3), 1, 1, 1, std::span{amounts}.subspan(1)).status == RecipeStatus::InvalidInput &&
+        quote_batches(Counts{1, 0, INT32_MAX}, stock, 2, 1, 2, amounts).status == RecipeStatus::Overflow &&
+        quote_batches(one, stock, 2, INT32_MAX, 2, amounts).status == RecipeStatus::Overflow && amounts == before;
+}
+} // namespace
+
 int main() {
     using namespace gametools::crafting;
+    if (!check_batches()) return 50;
     const Ingredient inputs[]{{0, 1}, {0, 2}, {1, 2}};
     const Ingredient outputs[]{{2, 2}, {2, 1}};
-    using Counts = std::array<std::int32_t, 3>;
-    const Counts batch_stock{7, 0, 15}, cost{2, 0, 3};
-    if (max_batches(cost, batch_stock, 2, 7) != 3 || max_batches(cost, batch_stock, 2, 5) != 2 ||
-        max_batches(cost, batch_stock, 2, 1) || max_batches(cost, batch_stock, 1, 0) ||
-        max_batches(cost, batch_stock, 0, 3) || max_batches(cost, {}, 1, 3) ||
-        max_batches(Counts{}, batch_stock, 1, 1) || max_batches(Counts{-1, 1, 0}, batch_stock, 1, 2) ||
-        max_batches(cost, Counts{4, -1, 4}, 1, 3) ||
-        max_batches(Counts{1, 0, 0}, Counts{INT32_MAX, 0, 0}, 1, INT32_MAX) != INT32_MAX) return 50;
     using Lines = std::array<RecipeLine, 4>;
     const RecipeLine guard{7, 8, 9};
     Lines lines{guard, guard, guard, guard};
