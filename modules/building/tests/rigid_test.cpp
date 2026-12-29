@@ -135,6 +135,35 @@ int main() {
     manual.grip = LocalPoint{};
     check(align_face(trimmed,face,manual) == LocalPoint{20,0,0}, __LINE__);
 
+    // 偶数格、截短与钻损件的几何中心可以合法停靠，但不能充当格心。
+    // 按原抓点切换手调，最近格心应一致，自动邻位仍各自带回自己的接点。
+    narrow.hit[2] = 0;
+    const auto centered = [&](const auto& parts, std::optional<LocalPoint> expected) {
+        auto mode = settings;
+        mode.rotation = parts[0].pose.rotation;
+        std::array<FaceMatch,max_face_matches> automatic{};
+        const auto count = face_matches(parts,narrow,mode,automatic);
+        if (!count || automatic[0].grip.point != LocalPoint{-1,0,0} || automatic[0].anchor != expected) return false;
+        for (std::size_t i = 1; i < count; ++i)
+            if (automatic[i].anchor != automatic[i].grip.point) return false;
+        mode.grip = automatic[0].grip.point;
+        mode.snap_radius = 0.;
+        std::array<FaceMatch,1> held{};
+        return face_matches(parts,narrow,mode,held) == 1 && held[0].anchor == expected &&
+               held[0].offset == automatic[0].offset;
+    };
+    check(centered(long_rod,LocalPoint{-1,0,-.1}), __LINE__);
+    check(centered(trimmed,LocalPoint{-1,0,-.125}), __LINE__);
+    auto flipped = long_rod;
+    flipped[0].pose = {{3,4,5},{1,0,0,0}};
+    check(centered(flipped,LocalPoint{-1,0,-.1}), __LINE__);
+    const LocalBox remnants[]{{{}, {10,10,5}}, {{0,0,-60}, {10,10,40}}, {{0,0,60}, {10,10,40}}};
+    auto drilled = long_rod;
+    drilled[0].regions = remnants;
+    check(centered(drilled,LocalPoint{-1,0,-.3}), __LINE__);
+    drilled[0].regions = std::span(remnants).first(1);
+    check(centered(drilled,std::nullopt), __LINE__);
+
     // 主接点固定，跨越多个拼板接缝时，待放组位移和手动输入保持一致。
     const MountFace top{{},cube[0].half,3,{0,0,10},{0,0,10}};
     for (int i = -60; i <= 60; ++i) {

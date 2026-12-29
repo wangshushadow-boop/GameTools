@@ -163,6 +163,7 @@ std::optional<AnchorRow> contact_row(const PoseMember& m, LocalPoint normal, dou
 struct FaceChoice {
     LocalPoint seat, pin;
     double score, distance, gap;
+    bool grid = false; // 来自接点格列的解本身就是格心，连续投影另查最近格心。
 
     LocalPoint shift() const noexcept { return subtract(seat,pin); }
     bool precedes(const FaceChoice& other, double eps) const noexcept {
@@ -365,21 +366,23 @@ static std::size_t solve_face(std::span<const PoseMember> members, const MountFa
         auto axis = along;
         axis[depth] = 0.;
         const auto first = pin(row.first);
-        if (settings.grip) {
+        if (settings.grip || (need_grip && exact && capacity == 1)) {
             // 斜接仍受可搭接的格列两端约束，列内连续移动，避免在半格处来回跳动。
             const double z = row.count == 1 ? row.first[2] :
                 row.first[2]+detail::dot(subtract(requested,first),axis)/detail::dot(axis,axis);
-            // 沿用自动拼接的实际格列，截短、钻孔和组内成员偏移都已计入。
+            // 自动居中和手调共用已裁剪的格列。自动只记录最近格心，不移动几何抓点。
             const auto grid_pin = pin(row.nearest(z));
-            const FaceChoice candidate{chosen,grid_pin,error(grid_pin,requested),0.,0.};
+            const FaceChoice candidate{chosen,grid_pin,error(grid_pin,requested),0.,0.,true};
             if (std::isfinite(candidate.score) && (!anchor || candidate.precedes(*anchor,settings.score_epsilon)))
                 anchor = candidate;
-            auto point = row.first;
-            point[2] = std::clamp(z,point[2],row.at(row.count-1)[2]);
-            const auto p = pin(point);
-            const double score = error(p,requested);
-            if (std::isfinite(score)) choices.insert({chosen,p,score,0.,0.},1,settings);
-            return;
+            if (settings.grip) {
+                auto point = row.first;
+                point[2] = std::clamp(z,point[2],row.at(row.count-1)[2]);
+                const auto p = pin(point);
+                const double score = error(p,requested);
+                if (std::isfinite(score)) choices.insert({chosen,p,score,0.,0.},1,settings);
+                return;
+            }
         }
         // 在切面上按原格距选格，接合用真实姿态。跨过水平时，截面微小偏移不会让中间两格换边。
         auto origin = first;
@@ -403,7 +406,7 @@ static std::size_t solve_face(std::span<const PoseMember> members, const MountFa
                     score > choices.items[capacity-1].score+settings.score_epsilon)) return;
                 const double distance = error(move,cursor), gap = error(seat,face.hit);
                 if (std::isfinite(distance) && std::isfinite(gap))
-                    choices.insert({seat,pin(p),score,distance,gap},capacity,settings);
+                    choices.insert({seat,pin(p),score,distance,gap,true},capacity,settings);
             };
             const auto delta = subtract(seat,projected);
             if (neighbors) adjacent(row,row.first[2]+detail::dot(delta,along),consider);
@@ -499,7 +502,7 @@ static std::size_t solve_face(std::span<const PoseMember> members, const MountFa
     for (std::size_t i = 0; i < choices.count; ++i) {
         auto choice = choices.items[i];
         // 边缘也按同一半径轻吸附，允许抓点停在末格格心和实际边界之间。
-        if (anchor && settings.snap_radius > 0.) {
+        if (settings.grip && anchor && settings.snap_radius > 0.) {
             const auto delta = subtract(anchor->pin,choice.pin);
             bool close = true;
             for (int j = 0; j < 3; ++j)
@@ -509,7 +512,7 @@ static std::size_t solve_face(std::span<const PoseMember> members, const MountFa
         const auto offset = add(face.host.center,rotate_unit(axes,choice.shift()));
         if (!detail::finite(offset)) return 0;
         matches[i] = {offset,choice.seat,local ? local->locate(rotate_unit(axes,choice.pin)) : Grip{}};
-        if (!settings.grip) matches[i].anchor = matches[i].grip.point;
+        if (choice.grid) matches[i].anchor = matches[i].grip.point;
         else if (anchor) matches[i].anchor = local->locate(rotate_unit(axes,anchor->pin)).point;
     }
     std::copy_n(matches.begin(),choices.count,out.begin());

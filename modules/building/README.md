@@ -22,6 +22,7 @@
 
 - `surface_frame` 将局部 Z 轴对齐表面法线，`transform_pose` 对各成员应用同一个刚体变换，可先沿 Y 镜像。`distinct_poses` 按指定顺序从 24 个正交朝向中保留各组等价姿态的首项，返回位掩码。用 `kind` 区分材质和接口，用 `directed` 区分首尾。
 - `face_anchors` 按端面或保留的原料格心生成接点。`align_face` 保持组内姿态，只求整体平移，失败时保留调用方的接点与抓点输出。落地用 `ground_grip` 在最低一层选择支撑成员。
+- `face_matches` 分开返回实际抓点 `grip.point` 和最近的合法格心 `anchor`。自动居中允许停在两格之间，转入手调时沿用同一抓点和格心。余料没有合法格心时 `anchor` 为空。
 - `project_end` 计算端面投影。`project_drag` 将两条局部射线转成连续偏移，首次自动选轴，续拖传回 `locked_axis`。调用方按步幅取整后再用 [B6](#b6-拖建阵列) 规划阵列。
 
 ## B1 单件选位
