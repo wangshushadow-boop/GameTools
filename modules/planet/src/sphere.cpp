@@ -1,6 +1,7 @@
 #include <gametools/planet/sphere.hpp>
 #include "vector.hpp"
 #include <algorithm>
+#include <limits>
 
 namespace gametools::planet {
 using namespace detail;
@@ -27,6 +28,27 @@ std::optional<double> arc_length(Point from, Point to, double radius) noexcept {
     const double distance = angle(*a, *b) * radius;
     if (!std::isfinite(distance)) return std::nullopt;
     return distance;
+}
+
+bool RadialRange::valid() const noexcept {
+    return inner >= 0 && inner <= outer && outer > 0 && std::isfinite(outer);
+}
+
+std::optional<bool> RadialRange::intersects_box(Point min, Point max) const noexcept {
+    if (!valid() || !finite(min) || !finite(max)) return std::nullopt;
+
+    // 各轴独立取离原点最近和最远的坐标。盒内所有半径恰好覆盖两者之间的区间。
+    Point closest, farthest;
+    for (int k = 0; k < 3; ++k) {
+        if (min[k] > max[k]) return std::nullopt;
+        closest[k] = std::clamp(0., min[k], max[k]);
+        farthest[k] = std::max(std::abs(min[k]), std::abs(max[k]));
+    }
+    const double low = std::hypot(closest[0], closest[1], closest[2]);
+    const double high = std::hypot(farthest[0], farthest[1], farthest[2]);
+    // 仅在边界为长度计算留舍入余量，避免粗筛漏掉相切块。
+    constexpr double slack = 4 * std::numeric_limits<double>::epsilon();
+    return low - outer <= outer * slack && inner - high <= inner * slack;
 }
 
 std::optional<LocalFrame> local_frame(Point origin, Point forward) noexcept {

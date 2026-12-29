@@ -2,7 +2,7 @@
 
 [GameTools](../../README.md) · [调参和回放](../../examples/README.md#战斗调参和回放) · [独立对照](../../tests/verification/checks/combat.cpp) · [计时](../../tests/verification/README.md#角色战斗)
 
-链接 `GameTools::Combat` 或聚合库，使用命名空间 `gametools::combat`。库只计算结果，无全局状态和堆分配。所有入口均为 `noexcept`。预览与结算可复用同一份输入，权威方核对版本后提交一次。命中检测、实时属性、配置加载、动画、冷却、计时和网络由游戏管理。
+链接 `GameTools::Combat` 或聚合库，使用命名空间 `gametools::combat`。所有入口均为 `noexcept`，无全局状态和堆分配。`Magazine::use` 开火和 `finish_reload` 完成装填会原地更新弹匣，预览时请使用副本。权威方核对版本后提交一次。命中检测、实时属性、配置加载、动画、冷却、计时和网络由游戏管理。
 
 | 入口 | 适用范围 | 测试 |
 |---|---|---|
@@ -12,6 +12,7 @@
 | [ticks_before](include/gametools/combat/periodic.hpp) | 常量时间计算周期效果的到期次数、首跳和下一跳时刻 | [periodic](tests/periodic_test.cpp) |
 | [resolve_contact](include/gametools/combat/contact.hpp) | 加入防御与韧性判定，内部只调用一次 `resolve_strike` | [contact](tests/contact_test.cpp) |
 | [Magazine](include/gametools/combat/magazine.hpp) | `can_reload` 判断有缺口且有备弹，`auto_reload` 额外要求空匣。`use` 开火或开始换弹，完成换弹时用最新快照调用 `finish_reload` 扣备弹 | [magazine](tests/magazine_test.cpp) |
+| [Draw](include/gametools/combat/draw.hpp) | 按蓄力时长和最短比例计算进度、可松弦时刻与威力。最短阶段只给基础威力，之后线性增加额外威力 | [draw](tests/draw_test.cpp) |
 
 ## 使用示例
 
@@ -62,7 +63,7 @@ const auto result = resolve_contact(strike, before, defender, impact);
 
 ## 时间线与调参
 
-从 [Action](../action/README.md) 推进前后的相对毫秒构造 `[from_ms,to_ms)`，满足 `0 <= from_ms <= to_ms <= duration_ms`，总时长为正。有效段表可空，最多 UINT32_MAX 项，按开始时间升序。每段是动作范围内的非空左闭右开区间，允许首尾相接。取消窗控制能否打断，攻击有效段控制何时需要检测接触。
+从 [Action](../action/README.md) 推进前后的相对毫秒构造 `[from_ms,to_ms)`，满足 `0 <= from_ms <= to_ms <= duration_ms`，总时长为正。有效段表可空，最多 UINT32_MAX 项，按开始时间升序。每段是动作范围内的非空左闭右开区间，允许首尾相接，不能重叠。取消窗控制能否打断，攻击有效段控制何时需要检测接触。
 
 `collect_hit_slices` 先检查整表，再写入交集及原段号。输入输出不得重叠。非法结果为 `InvalidInput` 且数量为零，空间不足返回 `BufferTooSmall` 和所需数量，两者均不写缓冲区。零步长不产生切片。完成帧先处理最后的切片再 `finish`。步内切换动作时，在切换点拆步。
 

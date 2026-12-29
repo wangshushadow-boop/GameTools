@@ -18,10 +18,6 @@ struct PathHit {
 [[nodiscard]] std::optional<PathHit> closest_on_path(
     Point direction, std::span<const Point> path, double radius) noexcept;
 
-struct RadialRange {
-    double inner, outer;   // 采样点到星心的距离区间，米。
-};
-
 struct PathBounds {
     Point min, max;
 };

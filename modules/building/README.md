@@ -2,7 +2,7 @@
 
 [GameTools](../../README.md) · [公开接口](include/gametools/building/placement.hpp) · [测试](tests/placement_test.cpp) · [调用示例](../../examples/placement.cpp)
 
-链接 `GameTools::Building` 或聚合库 `GameTools::GameTools`。所有函数只读借用输入，结果独立拥有数据。调用方负责分配身份、物理查询、支撑复核、库存和最终提交。
+链接 `GameTools::Building` 或聚合库 `GameTools::GameTools`。调用方负责分配身份、物理查询、支撑复核、库存和最终提交。建造实现内部复用 Math 的旋转头文件，单独安装 Building 即可调用。
 
 | 规则 | 接口 | 单测 |
 | --- | --- | --- |
@@ -13,6 +13,16 @@
 | B5 定长建材选配 | [choose_stock、plan_stock_span、plan_stock_group](include/gametools/building/stock.hpp) | [整根、拼接与整组预占](tests/stock_test.cpp) |
 | B6 拖建阵列 | [plan_pattern](include/gametools/building/pattern.hpp) | [锁轴、偏移与件数预算](tests/pattern_test.cpp) |
 | B7 层级组合 | [assembly.hpp](include/gametools/building/assembly.hpp) | [层级与组合编辑](tests/assembly_test.cpp) |
+| 刚体放置 | [rigid.hpp](include/gametools/building/rigid.hpp)、[anchors.hpp](include/gametools/building/anchors.hpp) | [刚体](tests/rigid_test.cpp)、[接点](tests/anchors_test.cpp)、[姿态去重](tests/poses_test.cpp) |
+| 端面与拖建投影 | [projection.hpp](include/gametools/building/projection.hpp) | [端面投影](tests/projection_test.cpp)、[拖建射线](tests/drag_test.cpp) |
+
+## 刚体放置与拖建投影
+
+单件和组合共用同一组计算。长度统一使用调用方的局部单位，旋转用按 X、Y、Z、W 排列的单位四元数。
+
+- `surface_frame` 将局部 Z 轴对齐表面法线，`transform_pose` 对各成员应用同一个刚体变换，可先沿 Y 镜像。`distinct_poses` 按指定顺序从 24 个正交朝向中保留各组等价姿态的首项，返回位掩码。用 `kind` 区分材质和接口，用 `directed` 区分首尾。
+- `face_anchors` 按端面或保留的原料格心生成接点。`align_face` 保持组内姿态，只求整体平移，失败时保留调用方的接点与抓点输出。落地用 `ground_grip` 在最低一层选择支撑成员。
+- `project_end` 计算端面投影。`project_drag` 将两条局部射线转成连续偏移，首次自动选轴，续拖传回 `locked_axis`。调用方按步幅取整后再用 [B6](#b6-拖建阵列) 规划阵列。
 
 ## B1 单件选位
 

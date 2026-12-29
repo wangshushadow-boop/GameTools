@@ -30,7 +30,7 @@ gametools_module_tests(Action combo)
 gametools_module_tests(Crafting recipe order)
 gametools_module_tests(Attributes value)
 gametools_module_tests(Equipment loadout)
-gametools_module_tests(Combat strike heal contact hit_window periodic magazine)
+gametools_module_tests(Combat strike heal contact hit_window periodic magazine draw)
 if(TARGET GameTools::Combat)
     set_tests_properties(aggregate.combat_preview PROPERTIES PASS_REGULAR_EXPRESSION "outcome=Blocked reaction=None damage=45 absorbed=30 applied=15")
     add_test(NAME combat.preview_parry COMMAND aggregate.combat_preview parry_ms=91)
@@ -49,16 +49,18 @@ gametools_module_tests(Quest progress)
 gametools_module_tests(Economy trade)
 gametools_module_tests(Loot draw)
 gametools_module_tests(Inventory batch transfer slots)
-gametools_module_tests(Math space rotation spiral aabb_index geometry grid polygon obb)
-gametools_module_tests(Planet sphere grid path sampling drainage)
-gametools_module_tests(Terrain field path)
+gametools_module_tests(Math space rotation spiral aabb_index geometry grid polygon obb spring)
+gametools_module_tests(Planet sphere grid path sampling slope drainage)
+gametools_module_tests(Terrain field path soil hydrology)
 gametools_module_tests(Destruction support topology damage stability footprint load collapse solver)
-gametools_module_tests(Building placement socket snap replacement batch stock pattern assembly rigid drag)
+gametools_module_tests(Building placement socket snap replacement batch stock pattern assembly rigid drag anchors poses projection)
 gametools_module_tests(Voxel chunk edit components footprint cell_damage boxes)
 
 foreach(name IN ITEMS math.space math.spiral math.aabb_index math.geometry math.grid math.polygon math.obb
-                      planet.sphere planet.grid planet.path planet.sampling planet.drainage terrain.field terrain.path
-                      destruction.footprint building.placement building.stock math.rotation building.rigid building.drag)
+                      planet.sphere planet.grid planet.path planet.sampling planet.slope planet.drainage
+                      terrain.field terrain.path terrain.soil terrain.hydrology
+                      destruction.footprint building.placement building.stock math.rotation math.spring
+                      building.rigid building.drag building.anchors building.poses building.projection)
     if(TARGET ${name})
         gametools_precise_math(${name})
     endif()

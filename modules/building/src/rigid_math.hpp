@@ -27,7 +27,13 @@ inline bool valid_half(LocalPoint half) noexcept {
 }
 
 inline bool valid_member(const PoseMember& m) noexcept {
-    return valid_pose(m.pose) && valid_half(m.half) && std::isfinite(m.start) && m.start >= 0;
+    if (!valid_pose(m.pose) || !valid_half(m.half) || !std::isfinite(m.start) || m.start < 0) return false;
+    for (const auto& box : m.regions) {
+        if (!finite(box.center) || !valid_half(box.half)) return false;
+        for (int i = 0; i < 3; ++i)
+            if (std::abs(box.center[i])+box.half[i] > m.half[i]+1.e-8) return false;
+    }
+    return true;
 }
 
 struct Bounds {

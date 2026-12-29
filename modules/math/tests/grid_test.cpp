@@ -80,5 +80,14 @@ int main() {
     check(!query_grid_sphere({}, 1e200, 1e200, 64, hits), __LINE__);
     check(!query_grid_sphere({}, 1e-200, 1e-200, 64, hits), __LINE__);
     check(hits == before, __LINE__);
+    // 微小爆炸仍能挖去穿过的格子。相切不切除，边格只保留材料内的部分。
+    const Aabb stock{{-1,-1,-1}, {1,1,1}};
+    const auto hole = sphere_grid_boxes(stock,{},.1,1,8);
+    check(hole && hole->size() == 1 && hole->front().volume() == 8, __LINE__);
+    const auto tangent = sphere_grid_boxes(stock,{2,0,0},1,1,8);
+    check(tangent && tangent->empty(), __LINE__);
+    const auto end = sphere_grid_boxes({{0,0,0},{1,1,1.5}},{.5,.5,1.4},.2,1,1);
+    check(end && end->size() == 1 && end->front().volume() == .5, __LINE__);
+    check(!sphere_grid_boxes(stock,{},1,1,7) && !sphere_grid_boxes(stock,{},0,1,8), __LINE__);
     return failures ? 1 : 0;
 }

@@ -58,8 +58,7 @@ std::optional<PathHit> closest_on_path(Point direction, std::span<const Point> p
 std::optional<PathBounds> path_bounds(
     std::span<const Point> path, double radius, double half_width, RadialRange range) noexcept {
     if (!std::isfinite(radius) || radius <= 0 || !std::isfinite(half_width) || half_width < 0 ||
-        !std::isfinite(range.inner) || !std::isfinite(range.outer) ||
-        range.inner < 0 || range.outer < range.inner || range.outer <= 0) return std::nullopt;
+        !range.valid()) return std::nullopt;
 
     // 单位球上弦长不超过弧长。端点盒再扩张弓高，才能包住向外拱起的弧中段。
     const double width = std::min(2., half_width / radius);

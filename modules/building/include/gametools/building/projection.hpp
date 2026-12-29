@@ -25,7 +25,15 @@ struct EndProjection {
 // 两条射线使用同一局部坐标系，原点为首件吸附后的命中点。视点可不同，方向须为单位向量。
 struct DragRay {
     LocalPoint eye, aim;
+
+    // 原点在射线上的垂足。吸附偏移不会计入拖动距离。
+    [[nodiscard]] LocalPoint focus() const noexcept;
 };
+
+// 以连续终点为基准续拖。to_end 从当前视点指向终点，shift 为该深度上的屏幕位移向量，
+// 两者与锁定的线方向或面法向同坐标系。未锁定时 axis 为零，视角退化时不产生新射线。
+[[nodiscard]] std::optional<LocalPoint> drag_aim(LocalPoint to_end, LocalPoint shift,
+                                                 LocalPoint axis, bool line) noexcept;
 
 enum class DragStatus { Ready, Miss, TooFar, Invalid };
 

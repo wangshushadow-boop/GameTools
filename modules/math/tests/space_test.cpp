@@ -29,6 +29,22 @@ int main() {
     constexpr double inf = std::numeric_limits<double>::infinity();
     constexpr double nan = std::numeric_limits<double>::quiet_NaN();
 
+    const Vec3 velocity{2, 0, 1}, gravity{0, -4, 0};
+    const auto start = displacement(velocity, gravity, 0, 1);
+    check(start && near(*start, {}), __LINE__);
+    for (double drag : {0., tiny, 1e-15}) {
+        const auto flight = displacement(velocity, gravity, 2, drag);
+        check(flight && near(*flight, {4, -8, 2}), __LINE__);
+    }
+    const auto damped = displacement(velocity, gravity, std::log(2.), 1);
+    check(damped && near(*damped, {1, 2 - 4 * std::log(2.), .5}), __LINE__);
+    for (double invalid : {-1., inf, nan}) {
+        check(!displacement(velocity, gravity, invalid, 1), __LINE__);
+        check(!displacement(velocity, gravity, 1, invalid), __LINE__);
+    }
+    check(!displacement({nan, 0, 0}, gravity, 1, 0), __LINE__);
+    check(!displacement(velocity, {0, inf, 0}, 1, 0), __LINE__);
+
     const auto unit = normalized(Vec3{3, 0, -4});
     check(unit && near(*unit, {0.6, 0, -0.8}), __LINE__);
     for (const double magnitude : {tiny, small, large}) {

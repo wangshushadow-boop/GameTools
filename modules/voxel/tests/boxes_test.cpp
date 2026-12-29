@@ -84,5 +84,23 @@ int main() {
     check(!clear_box(overflow, actual, limit) && actual == full);
     check(!merge_material_boxes(overflow, full) && !rasterize_boxes(overflow, {}, 4));
     check(clear_box(limit, actual, limit) == 4 && actual == std::vector<MaterialId>(4));
+
+    // 跨字切口、重复刀盒、末字填充及整笔拒绝。重新合并后应能还原每个占用位。
+    const Region strip{{-32, 0, 0}, {67, 1, 1}}, gap{{31, 0, 0}, {2, 1, 1}};
+    auto packed = pack_solid(strip, {&strip, 1}, 67);
+    check(packed && packed->words == std::vector<std::uint64_t>{~std::uint64_t{}, 7});
+    check(!pack_solid(strip, {&strip, 1}, 66));
+    const Region duplicate[]{gap, gap};
+    check(!pack_solid(strip, duplicate, 67));
+    const auto saved = *packed;
+    const Region rejected[]{gap, {{34, 0, 0}, {2, 1, 1}}};
+    check(!erase_solid(*packed, rejected, 67) && *packed == saved);
+    check(erase_solid(*packed, duplicate, 67) == 2 && erase_solid(*packed, duplicate, 67) == 0);
+    const auto restored = unpack_solid(*packed, 67);
+    check(restored && restored->size() == 2 && pack_solid(strip, *restored, 67) == packed);
+    packed->words.back() |= 8;
+    check(!unpack_solid(*packed, 67));
+    check(!prefer_voxels(2, 8, 16) && prefer_voxels(3, 8, 16));
+    check(prefer_voxels(std::numeric_limits<std::size_t>::max(), 2, 1024));
     std::cout << "V6 patterns=6561 clears=" << clears << " repeated=" << clears << " boundaries=ok\n";
 }

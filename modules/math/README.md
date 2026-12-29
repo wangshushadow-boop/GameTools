@@ -55,7 +55,7 @@
 
 拒绝非有限值、倒置盒、非正边长、负半径或负外扩量。为保证相邻格面可分辨，外扩后各端点除以边长的绝对值必须小于 2⁵²，格面坐标必须有限。非零半径的平方应为正规有限数。范围查询失败返回 `std::nullopt`。球查询还会在枚举前检查外接盒的候选总数，超出 `max_candidates` 或输出容器容量上限时整批拒绝。返回 `false` 时保留原输出。
 
-求闭盒范围为常数时间。球查询按候选数线性遍历，只使用调用方的输出数组，预留容量可复用。[边界与逐块扫描对照用例](tests/grid_test.cpp)待统一验证，尚未测量热点耗时。
+求闭盒范围为常数时间。球查询按候选数线性遍历，只使用调用方的输出数组，预留容量可复用。见[边界与逐块扫描对照用例](tests/grid_test.cpp)，尚未测量热点耗时。
 
 ## 静态 AABB 空间索引
 
@@ -75,6 +75,16 @@
 `rotate(Quat, Vec3)` 先归一化四元数，再旋转向量并保留长度。零向量可以旋转。四元数无效、向量输入或计算结果含非有限分量时返回 `std::nullopt`。所有计算按值传入和返回，无共享状态。
 
 数学实现和边界测试单独使用精确浮点选项，调用方和其他模块可继续启用快速浮点优化。若绕过 CMake 直接编译源码，建议为本模块的实现文件指定 `-fno-fast-math` 或 MSVC 的 `/fp:precise`。快速模式下 `space.cpp` 额外检查 IEEE 754 指数位，避免编译器跳过非有限值检查。
+
+### 旋转合成与正交朝向
+
+[`rotation.hpp`](include/gametools/math/rotation.hpp) 的 `multiply(a, b)` 先应用 b 再应用 a。`conjugate(q)` 对单位四元数给出逆旋转，`mirror_y(q)` 给出 Y 轴取反后的换基结果。`rotate_unit` 只用于已保证单位旋转和有限中间量的输入。
+
+24 个正交朝向可用 `orthogonal_rotation(index)` 取得四元数，用 `rotate_orthogonal(index, v)` 直接置换坐标轴和符号。整数类型须能表示各分量及其相反数。`compose_orthogonal(left, right)` 先右后左。`orthogonal_index` 和 `orthogonal_turns` 在轮换序号与朝向编号间转换，均以 24 为周期。见[旋转测试](tests/rotation_test.cpp)。
+
+## 临界阻尼弹簧
+
+[`spring.hpp`](include/gametools/math/spring.hpp) 的 `critical_tension` 计算单向绳索拉力。伸长和分离速度取正，角频率用弧度/秒，长度、速度和力使用同一单位制。刚度为 `mω²`，临界阻尼系数为 `2mω`。松弛、合力为推力或输入无效时返回零，超过 `force_limit` 时截断。见[弹簧测试](tests/spring_test.cpp)。
 
 ## 在调用方换算坐标
 

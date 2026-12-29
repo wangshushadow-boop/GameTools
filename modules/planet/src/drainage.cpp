@@ -39,12 +39,14 @@ drainage(const SphereGrid& grid, std::span<const Catchment> cells, std::uint32_t
     while (!queue.empty()) {
         const auto [level, i] = queue.top();
         queue.pop();
-        if (cells[i].runoff_l < 0) return std::nullopt;
-        flows[i].liters = cells[i].runoff_l;
+        const auto& cell = cells[i];
+        if (cell.runoff_l < 0 || !std::isfinite(cell.area_m2) || cell.area_m2 <= 0) return std::nullopt;
+        flows[i].liters = cell.runoff_l;
+        flows[i].area_m2 = cell.area_m2;
         order.push_back(i);
         for (auto n : grid.neighbors(i)) {
             if (n == outlet || flows[n].downstream) continue;
-            if (cells[i].outflow_only && !cells[n].outflow_only) return std::nullopt;
+            if (cell.outflow_only && !cells[n].outflow_only) return std::nullopt;
             flows[n].downstream = i;
             queue.emplace(cells[n].outflow_only ? std::max(first_layer, level + 1)
                                                 : std::max<std::int64_t>(level, cells[n].height_mm), n);
@@ -55,9 +57,11 @@ drainage(const SphereGrid& grid, std::span<const Catchment> cells, std::uint32_t
     // 下游一定先出队，逆序即可一次累加全部上游，跳过出口自身。
     for (auto i = order.size(); i > 1; --i) {
         const auto& from = flows[order[i - 1]];
-        auto& total = flows[*from.downstream].liters;
-        if (from.liters > INT64_MAX - total) return std::nullopt;
-        total += from.liters;
+        auto& total = flows[*from.downstream];
+        if (from.liters > INT64_MAX - total.liters) return std::nullopt;
+        total.liters += from.liters;
+        total.area_m2 += from.area_m2;
+        if (!std::isfinite(total.area_m2)) return std::nullopt;
     }
     return flows;
 }

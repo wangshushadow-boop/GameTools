@@ -8,6 +8,7 @@ using detail::dot;
 
 constexpr double parallel = 1.e-6;
 constexpr double tie = 1.e-8;
+constexpr double min_visible = .2;
 
 bool valid(DragRay ray) noexcept {
     return detail::finite(ray.eye) && detail::finite(ray.aim) && std::abs(dot(ray.aim,ray.aim)-1.) <= parallel;
@@ -19,7 +20,7 @@ int line_axis(LocalPoint view, LocalPoint drag) noexcept {
     double best = -1.;
     for (int i = 0; i < 3; ++i) {
         const double visible = 1. - view[i]*view[i];
-        if (visible < .2*.2) continue;
+        if (visible < min_visible*min_visible) continue;
         const double score = drag[i]*drag[i]/visible;
         if (score > best+tie || (std::abs(score-best) <= tie && std::abs(view[i]) < std::abs(view[axis]))) {
             best = score;
@@ -31,18 +32,49 @@ int line_axis(LocalPoint view, LocalPoint drag) noexcept {
 
 } // namespace
 
+LocalPoint DragRay::focus() const noexcept {
+    const double depth = -dot(eye,aim);
+    LocalPoint point{};
+    for (int i = 0; i < 3; ++i) point[i] = eye[i] + depth*aim[i];
+    return point;
+}
+
+std::optional<LocalPoint> drag_aim(LocalPoint to_end, LocalPoint shift,
+                                   LocalPoint axis, bool line) noexcept {
+    LocalPoint aim{};
+    for (int i = 0; i < 3; ++i) aim[i] = to_end[i] + shift[i];
+    const double distance = std::sqrt(dot(to_end,to_end));
+    const double length = std::sqrt(dot(aim,aim));
+    if (!(distance > 0.) || !(length > 0.) || !std::isfinite(distance) || !std::isfinite(length))
+        return std::nullopt;
+    for (double& v : aim) v /= length;
+    if (axis == LocalPoint{}) return aim;
+    if (!(std::abs(dot(axis,axis)-1.) <= parallel)) return std::nullopt;
+
+    // 线的辅助面包含这条线并朝向视点。新旧射线都应清晰可见且不跨过平行位置。
+    LocalPoint normal = axis;
+    if (line) {
+        const double along = dot(to_end,axis);
+        for (int i = 0; i < 3; ++i) normal[i] = (to_end[i]-along*axis[i])/distance;
+    }
+    const double limit = min_visible*std::sqrt(dot(normal,normal));
+    const double from = dot(to_end,normal), to = dot(aim,normal);
+    if (from*to <= 0. || std::abs(from) < limit*distance || std::abs(to) < limit) return std::nullopt;
+    return aim;
+}
+
 DragProjection project_drag(DragRay start, DragRay end, int contact_axis, bool line,
                             double max_distance, int locked_axis) noexcept {
     if (!valid(start) || !valid(end) || contact_axis < 0 || contact_axis > 2 ||
         locked_axis < -1 || locked_axis > 2 || !(max_distance > 0.) || !std::isfinite(max_distance))
         return {DragStatus::Invalid};
 
-    // 把起始射线上与吸附点同深度的位置投回当前视野，消除相机自身的转动和位移。
+    // 直线与平面共用同一个固定起点，换视角只改变求交射线。
     const double depth = -dot(start.eye,start.aim);
     if (!(depth > 0.)) return {DragStatus::Miss};
     if (depth > max_distance) return {DragStatus::TooFar};
-    LocalPoint focus, view, drag;
-    for (int i = 0; i < 3; ++i) focus[i] = start.eye[i]-end.eye[i] + depth*start.aim[i];
+    LocalPoint focus = start.focus(), view, drag;
+    for (int i = 0; i < 3; ++i) focus[i] -= end.eye[i];
     const double distance = std::sqrt(dot(focus,focus));
     if (!std::isfinite(distance)) return {DragStatus::Invalid};
     if (distance == 0.) return {DragStatus::Miss};
@@ -62,7 +94,8 @@ DragProjection project_drag(DragRay start, DragRay end, int contact_axis, bool l
         auto normal = view;
         normal[axis] = 0.;
         const double denominator = dot(end.aim,normal);
-        if (denominator <= parallel) return {DragStatus::Miss};
+        if (denominator <= parallel || (locked_axis < 0 && denominator < min_visible*std::sqrt(dot(normal,normal))))
+            return {DragStatus::Miss};
         const double to = dot(focus,normal)/denominator;
         if (to <= 0.) return {DragStatus::Miss};
         if (to > max_distance) return {DragStatus::TooFar};
@@ -79,24 +112,19 @@ DragProjection project_drag(DragRay start, DragRay end, int contact_axis, bool l
     double best = -1.;
     for (int i = 0; i < (locked_axis < 0 ? 3 : 1); ++i) {
         const int w = locked_axis < 0 ? (contact_axis+i)%3 : locked_axis;
-        if (std::abs(end.aim[w]) < parallel) continue;
-        // 初始射线恰好在面内时，换视点后仍可从该射线的同深度点起铺。
-        const bool along = std::abs(start.aim[w]) < parallel;
-        if (along && std::abs(start.eye[w]) > depth*parallel) continue;
-        const double from = along ? depth : -start.eye[w]/start.aim[w];
-        const double to = -end.eye[w]/end.aim[w];
-        if (from <= 0. || to <= 0.) continue;
-        if (from > max_distance || to > max_distance) {
+        if (std::abs(end.aim[w]) < (locked_axis < 0 ? min_visible : parallel)) continue;
+        const double to = focus[w]/end.aim[w];
+        if (to <= 0.) continue;
+        if (to > max_distance) {
             if (best < 0.) result.status = DragStatus::TooFar;
             continue;
         }
         const double score = (1.-drag[w]*drag[w])*view[w]*view[w];
         if (score <= best+tie) continue;
         best = score;
-        // 两个交点相减，吸附造成的起始偏差不计入格数。
         result = {DragStatus::Ready,{},w,w};
         for (int k = 0; k < 3; ++k)
-            if (k != w) result.delta[k] = (end.eye[k]-start.eye[k]) + (to*end.aim[k]-from*start.aim[k]);
+            if (k != w) result.delta[k] = to*end.aim[k]-focus[k];
         if (!detail::finite(result.delta)) return {DragStatus::Invalid};
     }
     return result;

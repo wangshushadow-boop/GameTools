@@ -107,6 +107,18 @@ std::optional<Vec2> logarithmic_spiral_at_radius(
     return Vec2{radius * std::cos(angle), radius * std::sin(angle)};
 }
 
+std::optional<Vec3> displacement(Vec3 v, Vec3 a, double t, double drag) noexcept {
+    if (!is_finite(v) || !is_finite(a) || !is_finite(t) || !is_finite(drag) || t < 0 || drag < 0)
+        return std::nullopt;
+    // 解 v' = a - drag*v。小时间步展开二阶积分，避免两个相近量相减。
+    const double x = drag * t;
+    const double travel = x < 1e-4 ? t * (1 - x / 2 + x * x / 6 - x * x * x / 24) : -std::expm1(-x) / drag;
+    const double fall = x < 1e-4 ? t * t * (0.5 - x / 6 + x * x / 24) : (t - travel) / drag;
+    const Vec3 offset{v.x * travel + a.x * fall, v.y * travel + a.y * fall, v.z * travel + a.z * fall};
+    if (!is_finite(offset)) return std::nullopt;
+    return offset;
+}
+
 std::optional<Vec3> normalized(Vec3 v) noexcept {
     double values[]{v.x, v.y, v.z};
     if (!normalize(values)) {

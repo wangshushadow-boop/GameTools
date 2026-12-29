@@ -20,6 +20,10 @@ struct Vec3 {
     double z = 0;
 };
 
+// 恒定外加速度和线性阻力下的位移。时间和阻力系数须非负，阻力系数单位为每秒。
+[[nodiscard]] std::optional<Vec3> displacement(
+    Vec3 velocity, Vec3 acceleration, double seconds, double drag) noexcept;
+
 // 分量顺序为 (x, y, z, w)，w 为实部。默认值表示恒等旋转。
 struct Quat {
     double x = 0;

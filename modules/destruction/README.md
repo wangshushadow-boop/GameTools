@@ -50,7 +50,9 @@ D1 接收无向连接图，`gametools::destruction::analyze_support` 同时忽�
 
 ## D2 耐久与维修
 
-[`plan_damage` 与 `plan_repair`](include/gametools/destruction/damage.hpp) 使用 `TargetKey{kind,id}` 区分同号的构件、接头和格子。每个目标只定义一次。当前耐久和上限均为无符号 32 位整数，上限大于零，当前值不超过上限。材料与抗性由调用方给出。
+单次命中用 [`remaining_durability(current, damage, reduction)`](include/gametools/destruction/damage.hpp)。三个参数均为无符号 32 位整数。伤害不超过防护时耐久不变，实际损耗达到当前耐久时返回零。函数不分配内存，材质、防护值和耐久上限由调用方确定。
+
+批量结算用 `plan_damage` 和 `plan_repair`。`TargetKey{kind,id}` 区分同号的构件、接头和格子。每个目标只定义一次。当前耐久和上限均为无符号 32 位整数，上限大于零，当前值不超过上限。
 
 - 每次命中分别扣除防护，最低扣零。同一目标可以多次受击，累计到剩余耐久即止。已经归零的目标不会再次报告损毁。重复请求的识别由调用方在进入本函数前完成。
 - 单独传入正数维修量，按上限封顶。以批次开始前的耐久判断是否允许维修。已归零目标须重建，满耐久目标拒绝维修，均不能扣料。

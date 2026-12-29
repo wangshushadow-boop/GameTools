@@ -92,6 +92,67 @@ std::optional<AabbDifference> subtract_aabb(Aabb source, const Aabb& cutter,
     return result;
 }
 
+std::optional<SolidDifference> subtract_solid(std::span<const Aabb> source, std::span<const Aabb> cutters,
+                                               std::size_t max_pieces, double min_depth, double min_side) {
+    if (source.size() > max_pieces || !valid_solids(source) || !valid_solids(cutters) ||
+        !std::isfinite(min_depth) || min_depth < 0 || !std::isfinite(min_side) || min_side < 0)
+        return std::nullopt;
+    SolidDifference result;
+    result.pieces.assign(source.begin(), source.end());
+    std::vector<Aabb> next;
+    for (const auto& tool : cutters) {
+        next.clear();
+        if (result.pieces.empty()) break;
+        for (const auto& box : result.pieces) {
+            const auto diff = subtract_aabb(box, tool, min_depth, min_side);
+            if (!diff) return std::nullopt;
+            // 最小边长只过滤新切出的碎屑，其他位置的薄片保持不变。
+            if (!diff->cut) {
+                if (next.size() == max_pieces) return std::nullopt;
+                next.push_back(box);
+                continue;
+            }
+            if (diff->count > max_pieces-next.size()) return std::nullopt;
+            next.insert(next.end(), diff->pieces.begin(), diff->pieces.begin()+diff->count);
+            result.cut = true;
+        }
+        result.pieces.swap(next);
+    }
+    if (result.cut) result.pieces.resize(merge_full_faces(result.pieces).size());
+    return result;
+}
+
+std::optional<double> solid_volume(std::span<const Aabb> boxes, const Aabb& bounds, double tolerance) noexcept {
+    if (!bounds.valid() || !solid(bounds) || !std::isfinite(tolerance) || tolerance < 0 ||
+        !valid_solids(boxes)) return std::nullopt;
+    double volume = 0;
+    for (std::size_t i = 0; i < boxes.size(); ++i) {
+        const auto& box = boxes[i];
+        for (int d = 0; d < 3; ++d)
+            if (box.min[d] < bounds.min[d]-tolerance || box.max[d] > bounds.max[d]+tolerance)
+                return std::nullopt;
+        for (const auto& other : boxes.first(i))
+            if (box.volume_intersection(other,tolerance)) return std::nullopt;
+        const double amount = box.volume();
+        if (!(amount > 0) || !std::isfinite(amount+volume)) return std::nullopt;
+        volume += amount;
+    }
+    return volume;
+}
+
+bool covers_solid(std::span<const Aabb> outer, std::span<const Aabb> inner, double relative_error) noexcept {
+    if (!(relative_error >= 0 && relative_error < 1) || !valid_solids(outer) || !valid_solids(inner)) return false;
+    for (const auto& box : inner) {
+        const double volume = box.volume();
+        if (!(volume > 0) || !std::isfinite(volume)) return false;
+        double covered = 0;
+        for (const auto& region : outer)
+            if (const auto hit = box.volume_intersection(region)) covered += hit->volume();
+        if (std::abs(covered-volume) > relative_error*volume) return false;
+    }
+    return true;
+}
+
 std::span<Aabb> merge_full_faces(std::span<Aabb> boxes) noexcept {
     if (!valid_solids(boxes)) return {};
     for (int d = 0; d < 3; ++d) {
@@ -121,6 +182,34 @@ std::span<Aabb> partition_face_component(std::span<Aabb> boxes, double max_gap) 
         for (std::size_t j = count; j < boxes.size(); ++j)
             if (face_contact(boxes[i], boxes[j], max_gap)) std::swap(boxes[count++], boxes[j]);
     return boxes.first(count);
+}
+
+std::optional<std::size_t> label_face_components(std::span<const Aabb> boxes, std::span<std::size_t> labels,
+                                                 double max_gap) noexcept {
+    const auto n = boxes.size();
+    if (labels.size() < n || !std::isfinite(max_gap) || max_gap < 0 || !valid_solids(boxes)) return std::nullopt;
+    // n 表示未访问。入队时借标签保存下一项下标，出队时写入最终编号。
+    std::ranges::fill(labels.first(n), n);
+    std::size_t count = 0;
+    for (std::size_t seed = 0; seed < n; ++seed) {
+        if (labels[seed] != n) continue;
+        auto head = seed, tail = seed;
+        labels[seed] = seed;
+        for (;;) {
+            for (std::size_t j = seed + 1; j < n; ++j) {
+                if (labels[j] != n || !face_contact(boxes[head], boxes[j], max_gap)) continue;
+                labels[tail] = j;
+                labels[j] = j;
+                tail = j;
+            }
+            const auto next = labels[head];
+            labels[head] = count;
+            if (head == tail) break;
+            head = next;
+        }
+        ++count;
+    }
+    return count;
 }
 
 std::optional<double> segment_sphere_entry(std::array<double, 3> center_from_start,

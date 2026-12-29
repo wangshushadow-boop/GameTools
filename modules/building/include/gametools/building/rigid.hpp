@@ -13,13 +13,30 @@ struct RigidPose {
     LocalRotation rotation{0, 0, 0, 1};
 };
 
+struct LocalBox {
+    LocalPoint center, half;
+};
+
+// 投影到互不重叠的余盒在命中处的真实外露面。side 为局部 ±1、±2、±3，内部拼缝不提供接点。
+[[nodiscard]] std::optional<LocalPoint> exposed_face_point(
+    std::span<const LocalBox> regions, LocalPoint hit, int side, double tolerance) noexcept;
+
 struct PoseMember {
     RigidPose pose;
     LocalPoint half;       // 局部盒半尺寸，格点沿局部 Z 排列。
     double start{};        // 截短件沿原料轴保留的起点，决定侧面网格相位。
     std::uint64_t kind{};  // 材质、接口等属性不同的成员须使用不同标识。
     bool directed{};       // 首尾有别，不能反转局部 Z。
+    // 空视图表示完整毛坯。加工后格点相位不变，实体投影和接触只取剩余的局部盒。
+    std::span<const LocalBox> regions{};
 };
+
+// 把基准系的局部 Z 以最短弧转到单位法线，保留切面朝向。反向时绕基准 X 翻转。
+[[nodiscard]] std::optional<LocalRotation> surface_frame(LocalPoint up,
+                                                        LocalRotation reference = {0,0,0,1}) noexcept;
+
+// 取过长轴的竖直平面的水平法线。长轴竖直时按首次翻转方向选轴，连续调角复用返回值。
+[[nodiscard]] LocalPoint tilt_axis(LocalRotation rotation, bool prefer_y) noexcept;
 
 // order 是 24 个正交朝向编号的排列。每组等价姿态只置首次出现的编号位，非法或空输入返回 0。
 [[nodiscard]] std::uint32_t distinct_poses(std::span<const PoseMember> members,
@@ -57,6 +74,19 @@ struct Grip {
     LocalPoint half;  // 旋转前组包围盒半尺寸。
 };
 
+struct FaceMatch {
+    LocalPoint offset, seat; // 整组平移、宿主局部接点。
+    Grip grip;
+};
+
+inline constexpr std::size_t max_face_matches = 5;
+
+// 按面内对齐误差、光标距离、接点距离依次择优。首项与 align_face 一致。
+// 自动时最多返回五个不同平移，邻位限于首选的一格对角线加容差内。手调只返回首项。
+// 返回实际写入数，失败时返回零且不改写 out。占位与支撑由调用方按序核对。
+[[nodiscard]] std::size_t face_matches(std::span<const PoseMember> members, const MountFace& face,
+                                       FaceAlignment settings, std::span<FaceMatch> out) noexcept;
+
 // 超过此距离才可能向边缘展开，调用方可据此跳过接缝查询。
 [[nodiscard]] inline double slide_start(double host_half, double pitch) noexcept {
     return host_half * (host_half <= pitch*.5 ? .25 : .5);
@@ -74,7 +104,7 @@ struct Grip {
 
 struct GroundGrip {
     std::size_t member;
-    LocalPoint offset; // 相对支撑成员中心的切向偏移，自动时为零。
+    LocalPoint offset; // 相对支撑成员中心的切向偏移，完整件自动取零，切削件取最低余料上的投影。
     Grip grip;
 };
 

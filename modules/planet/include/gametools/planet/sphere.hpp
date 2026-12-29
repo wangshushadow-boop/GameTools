@@ -10,6 +10,15 @@ using Point = std::array<double, 3>;
 [[nodiscard]] std::optional<Point> radial_direction(Point position) noexcept;
 [[nodiscard]] std::optional<double> arc_length(Point from, Point to, double radius) noexcept;
 
+// 以星心为原点的径向闭区间，允许单层球面和实心球。
+struct RadialRange {
+    double inner, outer;
+
+    [[nodiscard]] bool valid() const noexcept;
+    // 采样闭盒与球壳的保守相交判定。相切时保留，无效输入返回空值。
+    [[nodiscard]] std::optional<bool> intersects_box(Point min, Point max) const noexcept;
+};
+
 struct LocalFrame {
     Point origin;
     Point right;

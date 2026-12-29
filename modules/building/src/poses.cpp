@@ -22,6 +22,18 @@ bool equivalent(const PoseMember& a, const PoseMember& b, math::Quat spin, doubl
     const auto extent = detail::rotated_half(relative, a.half);
     for (int d = 0; d < 3; ++d)
         if (!(std::abs(extent[d]-b.half[d]) <= tolerance)) return false;
+    if (a.regions.size() != b.regions.size()) return false;
+    // 毛坯对称不代表切口也对称。无法确认余盒等价时保留该姿态。
+    for (const auto& box : a.regions) {
+        const auto center = math::rotate_unit(relative,box.center);
+        const auto half = detail::rotated_half(relative,box.half);
+        if (std::ranges::none_of(b.regions,[&](const LocalBox& other) {
+            for (int d = 0; d < 3; ++d)
+                if (std::abs(center[d]-other.center[d]) > tolerance ||
+                    std::abs(half[d]-other.half[d]) > tolerance) return false;
+            return true;
+        })) return false;
+    }
     return true;
 }
 

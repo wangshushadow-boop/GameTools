@@ -19,7 +19,13 @@ ctest --test-dir build/verification/out -C Release -V --no-tests=error
 
 只跑正确性可在最后一条命令后加 `-LE benchmark`，只测性能用 `-L benchmark`。仅复核吸附用 `-R "^check[.](b1|distance)$"`。
 
-构建阶段的 `public_headers` 目标在默认源文件编码下逐个编译已安装的公开头，检查自包含和中文注释兼容性。每个头单独编译，不继承本工程随后添加的 MSVC `/utf-8`。
+构建阶段的 `public_headers` 目标逐个编译已安装的公开头，检查自包含和中文注释兼容性。每个头单独编译，不继承本工程随后添加的 MSVC `/utf-8`。
+
+在 MSVC 19.38 上，若 `building/anchors.hpp`、`building/projection.hpp`、`building/rigid.hpp` 或 `math/rotation.hpp` 因默认代码页误读中文注释而编译失败，可显式指定 UTF-8 复测。该命令也会给 `public_headers` 指定编码，因此不能用其通过结果证明默认编码兼容。
+
+```powershell
+cmake "-DCMAKE_CXX_FLAGS=/utf-8 /EHsc" -DEXAMPLES=ON -DVERIFY=ON -P build.cmake
+```
 
 ## 对照内容
 
@@ -56,27 +62,27 @@ CTest 串行运行各项计时。比较性能时使用相同机器、编译器�
 
 ### 角色战斗
 
-[bench.combat](benchmarks/combat.cpp) 和 [check.combat](checks/combat.cpp) 只依赖 `GameTools::Combat`。在上文 CTest 命令加 `-R "^(check|bench)[.]combat$"` 即可单独运行。每个计时样本调用 128 次，使用预建分量表和窗口缓冲区，核对校验和与普通 new 次数。以下为 Intel Core Ultra 9 285K、Win64、MSVC 19.38、Release 下单模块安装包的一次结果，单位为纳秒/次。
+[bench.combat](benchmarks/combat.cpp) 和 [check.combat](checks/combat.cpp) 只依赖 `GameTools::Combat`。在上文 CTest 命令加 `-R "^(check|bench)[.]combat$"` 即可单独运行。每个计时样本调用 128 次，使用预建分量表和窗口缓冲区，核对校验和与普通 new 次数。以下两节使用 Intel Core Ultra 9 285K、Win64、MSVC 19.38、Release 全量安装包，显式指定 UTF-8，单位为纳秒/次。
 
 | 入口 | 输入 | 中位数 | P95 |
 |---|---|---:|---:|
-| resolve_strike | 1 / 4 / 16 个分量 | 待复测 | 待复测 |
+| resolve_strike | 1 / 4 / 16 个分量 | 25.00 / 28.12 / 44.53 | 25.78 / 28.12 / 45.31 |
 | resolve_heal | 满血 / 有效治疗 | 5.47 / 5.47 | 6.25 / 6.25 |
-| collect_hit_slices | 0 / 2 / 16 段 | 13.28 / 25.00 / 92.19 | 14.06 / 25.00 / 92.97 |
-| resolve_contact | 命中 / 招架 / 格挡 / 破防 | 待复测 | 待复测 |
+| collect_hit_slices | 0 / 2 / 16 段 | 13.28 / 25.00 / 98.44 | 14.06 / 25.78 / 99.22 |
+| resolve_contact | 命中 / 招架 / 格挡 / 破防 | 21.88 / 21.88 / 21.88 / 21.88 | 21.88 / 21.88 / 22.66 / 22.66 |
 
 已测样本的普通 new 计数均为零。计时包含结果读取与校验和累加，不含引擎碰撞、回放容器、日志或网络，不用来推算服务器并发量。
 
 ### 合成、属性、战斗与掉落
 
-[bench.p01](benchmarks/p01.cpp) 在四个模块都安装时启用。每个样本调用 128 次，取五轮样本中位数的中位数。Intel Core Ultra 9 285K、Win64、MSVC 19.44、Release 的一次本机结果如下，单位为纳秒/次。最后一列为每个样本的结果校验和。
+[bench.p01](benchmarks/p01.cpp) 在四个模块都安装时启用。每个样本调用 128 次，取五轮样本中位数的中位数。最后一列为每个样本的结果校验和。
 
 | 项目 | 规模 | 中位耗时 | 校验和 |
 | --- | --- | --- | --- |
 | 属性修正项 | 0 / 8 / 64 | 6.25 / 10.94 / 22.66 | 20928 / 21952 / 29120 |
-| 配方行 | 1 / 16 / 128 | 40.62 / 65.62 / 311.72 | 512 / 512 / 512 |
+| 配方行 | 1 / 16 / 128 | 40.62 / 64.84 / 310.16 | 512 / 512 / 512 |
 | 掉落条目 | 1 / 16 / 256 | 7.03 / 11.72 / 108.59 | 0 / 1920 / 32640 |
-| 单分量伤害 | 1 | 待复测 | 9600（预期） |
+| 单分量伤害 | 1 | 25.78 | 9600 |
 
 已测样本的普通 new 分配计数均为零。结果不含游戏引擎和网络开销，计时不作为通过门槛。
 

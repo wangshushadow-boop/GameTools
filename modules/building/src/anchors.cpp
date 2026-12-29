@@ -5,11 +5,11 @@
 
 namespace gametools::building {
 
-LocalPoint AnchorRow::nearest(double z) const noexcept {
-    if (count <= 1 || !(z > first[2])) return first;
+std::int32_t AnchorRow::nearest_index(double z) const noexcept {
+    if (count <= 1 || !(z > first[2])) return 0;
     const double step = std::min((z - first[2]) / pitch, double(count - 1));
     // 格距归一化后消除正反坐标变换引入的中点舍入差。
-    return at(static_cast<std::int32_t>(std::ceil(step - .5 - 1e-8)));
+    return static_cast<std::int32_t>(std::ceil(step - .5 - 1e-8));
 }
 
 std::optional<AnchorRow> face_anchors(
@@ -35,6 +35,38 @@ std::optional<AnchorRow> face_anchors(
     row.first[2] = first * pitch + mid - (start + half[2]);
     row.count = static_cast<std::int32_t>(past - first);
     return row;
+}
+
+std::optional<GridSeats> grid_seats(GridPoint point, GridPoint origin, double pitch) noexcept {
+    if (!std::isfinite(pitch) || pitch <= 0.) return std::nullopt;
+    GridSeats seats{};
+    GridPoint rest{};
+    for (int i = 0; i < 2; ++i) {
+        const double u = (point[i]-origin[i])/pitch;
+        if (!(std::abs(u) < 0x1p52)) return std::nullopt;
+        const double cell = std::floor(u+.5);
+        rest[i] = u-cell;
+        seats.center[i] = origin[i]+cell*pitch;
+        if (!std::isfinite(seats.center[i])) return std::nullopt;
+    }
+    // 用格距归一化的误差排序，等距时按固定方向取舍。
+    constexpr std::array<std::int8_t,2> steps[]{{1,0},{-1,0},{0,1},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1}};
+    std::array<double,4> scores{};
+    scores.fill(std::numeric_limits<double>::infinity());
+    for (auto step : steps) {
+        const auto x = step[0]-rest[0], y = step[1]-rest[1];
+        const double score = x*x+y*y;
+        if (score >= scores.back()) continue;
+        std::size_t j = scores.size()-1;
+        while (j && score < scores[j-1]) {
+            scores[j] = scores[j-1];
+            seats.neighbors[j] = seats.neighbors[j-1];
+            --j;
+        }
+        scores[j] = score;
+        seats.neighbors[j] = step;
+    }
+    return seats;
 }
 
 } // namespace gametools::building

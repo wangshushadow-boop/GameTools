@@ -30,6 +30,7 @@ gametools_example(first_journey Inventory Crafting Skill Resource Quest Loot Eco
 gametools_example(transfer Inventory)
 gametools_example(rotate Math)
 gametools_example(planet_grid Planet)
+gametools_example(planet_basin Planet Terrain)
 gametools_example(planet_ridge Planet Terrain Math)
 gametools_example(terrain_cave Terrain)
 gametools_example(support Destruction)

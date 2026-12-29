@@ -27,6 +27,18 @@ int main() {
     check(near(arc_length(x, west, 100), 100 * std::numbers::pi), __LINE__);
     check(!arc_length(x, y, 0) && !arc_length(x, y, inf), __LINE__);
 
+    // 区块内外都可能没有地表。跨过星心的盒即使所有角点都在外部，也可能穿过球壳。
+    constexpr RadialRange shell{84, 116};
+    check(shell.intersects_box({-10, -10, -10}, {10, 10, 10}) == false, __LINE__);
+    check(shell.intersects_box({117, -1, -1}, {120, 1, 1}) == false, __LINE__);
+    check(shell.intersects_box({-120, -1, -1}, {120, 1, 1}) == true, __LINE__);
+    check(shell.intersects_box({-120, -2, -1}, {-116, 2, 1}) == true, __LINE__);
+    check(shell.intersects_box({-84, 0, 0}, {}) == true, __LINE__);
+    check(RadialRange{5, 5}.intersects_box({3, 4, 0}, {3, 4, 0}) == true, __LINE__);
+    check(RadialRange{0, 1}.intersects_box({}, {}) == true, __LINE__);
+    check(!shell.intersects_box(x, {}) && !shell.intersects_box({}, {1, inf, 2}), __LINE__);
+    check(!RadialRange{3, 2}.intersects_box({}, x) && !RadialRange{0, 0}.intersects_box({}, x), __LINE__);
+
     const Point center{0, 100, 0}, edge{10, 100, 0};
     const auto frame = local_frame(center);
     check(frame && frame->to_local(edge) == Point{10, 0, 0}, __LINE__);

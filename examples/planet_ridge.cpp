@@ -12,12 +12,15 @@ int main() {
     constexpr double radius = 100, half_width = 6;
 
     // 端点均在 Y = 80，山脊中段却经过 Y = 100。按短弧覆盖的完整高度范围建索引。
-    const auto box = planet::path_bounds(ridge, radius, half_width, {84, 116});
+    constexpr planet::RadialRange layers{radius - 16, radius + 16};
+    const auto box = planet::path_bounds(ridge, radius, half_width, layers);
     if (!box) return 1;
     const math::AabbIndex index({math::Aabb{box->min, box->max}});
     const math::Aabb chunk{{0, 96, 0}, {24, 120, 24}};
+    const auto samples = chunk.expanded(1); // 多取一层法线采样点。
+    if (layers.intersects_box(samples.min, samples.max) != true) return 1;
     std::vector<std::int32_t> candidates;
-    index.find(chunk.expanded(1), candidates); // 多取一层法线采样点。
+    index.find(samples, candidates);
     if (candidates.empty()) return 1;
 
     // 对候选山脊按弧长插值高度，再沿两侧衰减。

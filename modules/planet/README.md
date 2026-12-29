@@ -22,10 +22,14 @@
 
 ## 地表路径与影响范围
 
+[sphere.hpp](include/gametools/planet/sphere.hpp) 的 `RadialRange{inner, outer}` 表示以星心为原点的径向闭区间，单位米。要求 `0 ≤ inner ≤ outer` 且 `outer > 0`，两端均有限。内径为零时覆盖实心球，内外径相等时只取一层球面。
+
+`range.intersects_box(min, max)` 用闭盒到星心的最近与最远距离筛选地表，耗时 O(1)，无分配。传入包含法线邻域的采样盒。相切或仅有舍入误差时保留，坐标非有限、轴界倒置或径向区间无效时返回 `std::nullopt`。只有结果 `== false` 才能排除该球壳。深层洞道、人工填土和已有编辑需独立检查。
+
 [path.hpp](include/gametools/planet/path.hpp) 用相邻方向间的短弧表示山脊、河谷和道路。两项查询都接受单点和重复点，拒绝空路径、无效方向和无法唯一定向的对跖段。对跖点之间可增加一个中间方向。
 
 - `closest_on_path(u, path, R)` 比较端点和落在短弧内的垂足。`distance` 是基准球面距离，`closest` 是最近点的单位方向，`segment` 是线段起点下标，`t` 是段内弧长比例。沿途变化的高度或宽度可用 `std::lerp(values[segment], values[segment + 1], t)` 计算。等距时保留前段。单点返回段号 0 和比例 0，直接使用唯一的参数值。
-- `path_bounds(path, R, half_width, {inner, outer})` 返回以星心为原点的三维轴对齐包围盒。`half_width` 是非负的最大球面半宽。`inner` 和 `outer` 是采样点到星心的最小、最大距离，满足 `0 ≤ inner ≤ outer` 且 `outer > 0`，可取相同值表示单层球面。
+- `path_bounds(path, R, half_width, range)` 返回以星心为原点的三维轴对齐包围盒。`half_width` 取非负的最大球面半宽，包含向两侧衰减的距离。`range` 指定路径影响的径向区间。
 
 短弧可能拱出两个端点的包围盒。计算时先在单位球上按弓高和角宽扩张每段的端点盒，再按内外半径缩放。包围盒允许多选候选，精确影响仍按最近距离判断。径向区间应覆盖实际执行高程采样的全部深度。若全深度都使用地表起伏，内径应取 0。
 
@@ -40,6 +44,25 @@
 3. 用 `locate(u)` 找到面号和径向投影的三个重心权重。按 `triangles()[面号]` 的顺序对三个顶点值加权求和。共边、共点优先取较小面号。相邻面共用顶点值，避免分区交界处跳变。见[球面采样示例](../../examples/planet_grid.cpp)。
 
 网格构建的期望时间与存储量随面数线性增长。查询最多检查 20 个根面和每级 4 个子面。网格只读查询和球面函数不分配内存，路径查询和范围计算均按点数线性扫描。返回的视图借用网格存储。游戏负责生成参数、字段内容和区块调度。
+
+## 球面坡度与最陡下降边
+
+[slope.hpp](include/gametools/planet/slope.hpp) 的 `vertex_slopes(grid, radius_m, heights_m)` 按 `grid.directions()` 的顶点顺序接收高程，返回同序的 `VertexSlope` 数组。半径和高程均以米计。边坡度为高差绝对值除以基准球短弧长，坡度 0.25 表示每水平 4 米升降 1 米。
+
+- `max_grade` 取所有邻边的最大绝对坡度，用于衡量地形起伏。局部最低点也可能很陡。
+- `downhill` 只比较严格更低的邻点，返回邻点编号 `neighbor`、正坡度 `grade` 和短弧长 `length_m`。没有低邻点时为空。对称短弧的舍入误差按相对容差判为平局，优先取较小编号。搬运方向按真实高程决定，水系的下游另由 `drainage` 计算。
+
+空球网、点数不符、非正或非有限半径、非有限高程及无法表示的边长或坡度返回 `std::nullopt`。每条共边只处理一次，时间与结果空间均为 O(顶点数)。见[坡度用例](tests/slope_test.cpp)和[球面示例](../../examples/planet_grid.cpp)。新增坡度与球壳范围查询待统一编译、测试和计时。
+
+## 球网面积与汇流
+
+[drainage.hpp](include/gametools/planet/drainage.hpp) 的输入和结果均按 `grid.directions()` 的顶点顺序排列。调用方选择出口、指定只外排区，并把降水换算为各点的产流量。
+
+- `vertex_areas(grid, radius_m)` 将每个球面三角形的面积均分给三个顶点，返回各点累计面积（平方米）。总面积约为 `4πR²`。半径和各点面积都须为有限正数。
+- `drainage(grid, cells, outlet)` 为每个顶点接收一份 `Catchment{height_mm, outflow_only, runoff_l, area_m2}`。本地面积可直接取自 `vertex_areas`，即使产流为零也要传入有限正面积。从出口反向填洼，排水高程相同时编号小的点先出队。只外排区由边缘向内分层，普通点不能向其中排水。
+- 返回的 `Flow` 含直接下游编号 `downstream`、累计升数 `liters` 和汇水面积 `area_m2`（平方米）。水量和面积均从本地值起算，按出队逆序累加到下游。只有出口的 `downstream` 为空。点数不匹配、出口越界或只外排、产流为负、面积无效、无法全部汇入、累计升数超出 `int64_t` 或累计面积非有限时返回 `std::nullopt`。
+
+设顶点数为 N，面积计算耗时 O(N)，汇流耗时 O(N log N)，均需 O(N) 空间。见[面积、水量守恒与边界测试](tests/drainage_test.cpp)。新增汇水面积待统一验证。
 
 ## 加权顺序与球面间距
 

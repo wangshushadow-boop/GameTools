@@ -6,8 +6,9 @@
 | --- | --- | --- |
 | [单堆栈转移](transfer.cpp) | `GameTools::Inventory` | 目标还能放两件，请求转入三件并允许部分转移，计划转入两件 |
 | [向量旋转](rotate.cpp) | `GameTools::Math` | 绕 Y 轴旋转半圈，方向从 +X 变为 −X |
-| [球面采样](planet_grid.cpp) | `GameTools::Planet` | 定位球面三角形，按三个顶点的权重插值 |
-| [山脊筛选与采样](planet_ridge.cpp) | `GameTools::Planet`、`GameTools::Terrain`、`GameTools::Math` | 在区块内找到拱起的山脊中段，按弧长插值得到 8 米高程增量 |
+| [球面采样](planet_grid.cpp) | `GameTools::Planet` | 定位球面三角形，按顶点权重插值，再从抬高的顶点找到最陡下降边 |
+| [坡面与流域](planet_basin.cpp) | `GameTools::Planet`、`GameTools::Terrain` | 按下降边搬运表土，核对出口汇水面积，再计算河槽目标深度和地形湿度 |
+| [山脊筛选与采样](planet_ridge.cpp) | `GameTools::Planet`、`GameTools::Terrain`、`GameTools::Math` | 用同一径向范围筛选采样盒和山脊，按弧长插值得到 8 米高程增量 |
 | [开凿隧道](terrain_cave.cpp) | `GameTools::Terrain` | 包围盒和挖洞使用相同半径与插值带，采样点由岩石变为空气 |
 | [结构脱落](support.cpp) | `GameTools::Destruction` | 切断两端支撑，中间仍相连的 20 和 30 作为一组脱落 |
 | [建造吸附](placement.cpp) | `GameTools::Building` | 选中候选 30，占用槽位 11 和 12，保留两个支点 |
