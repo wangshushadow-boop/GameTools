@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace gametools::inventory {
@@ -15,6 +16,18 @@ struct Slot {
 };
 
 enum class SlotStatus { Success, InvalidInput, NoCapacity, Overflow };
+
+// 每种可堆叠物品只列一次。count 是新增量，limit 是该种物品到账后的持有上限。
+struct Incoming {
+    std::uint32_t item;
+    std::int32_t count;
+    std::int32_t limit;
+};
+
+// 接收全部新增量前最少要移走多少整堆。只读视图须包含空格及可移走的堆。
+// 来货可追加到已有同类堆，没有存量则占一格。不可行或输入无效返回空值。
+[[nodiscard]] std::optional<std::size_t> minimum_clears(std::span<const Slot> slots,
+    std::span<const Incoming> incoming) noexcept;
 
 // 仅修改传入的候选格。所有操作失败时保留原值，同种物品应使用一致的堆叠规则。
 [[nodiscard]] SlotStatus move_slot(Slot& from, Slot& to, std::int32_t amount) noexcept;

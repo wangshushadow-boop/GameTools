@@ -15,7 +15,60 @@ bool empty(const Slot& slot) noexcept {
     return !slot.count;
 }
 
+// 优先保留小堆，同样的剩余数量能保留最多格。按堆大小分组扫描，不排序或分配临时数组。
+std::size_t keep_smallest(std::span<const Slot> slots, std::uint32_t item, std::int32_t room) noexcept {
+    std::size_t kept = 0;
+    std::int32_t previous = 0;
+    while (room > previous) {
+        std::int32_t smallest = 0;
+        std::size_t copies = 0;
+        for (const auto& slot : slots) {
+            if (slot.item != item || slot.count <= previous || slot.count > room) continue;
+            if (!smallest || slot.count < smallest) {
+                smallest = slot.count;
+                copies = 0;
+            }
+            if (slot.count == smallest) ++copies;
+        }
+        if (!smallest) break;
+        const auto take = std::min(copies, std::size_t(room / smallest));
+        kept += take;
+        room -= std::int32_t(take) * smallest;
+        previous = smallest;
+    }
+    return kept;
+}
+
 } // namespace
+
+std::optional<std::size_t> minimum_clears(std::span<const Slot> slots,
+    std::span<const Incoming> incoming) noexcept {
+    if (incoming.size() > slots.size() || !std::all_of(slots.begin(), slots.end(), valid))
+        return std::nullopt;
+    const auto free = std::size_t(std::count_if(slots.begin(), slots.end(), empty));
+    std::size_t clears = 0, needed = 0;
+    for (std::size_t i = 0; i < incoming.size(); ++i) {
+        const auto& item = incoming[i];
+        if (item.count <= 0 || item.count > item.limit) return std::nullopt;
+        for (const auto& prior : incoming.first(i))
+            if (prior.item == item.item) return std::nullopt;
+
+        auto room = item.limit - item.count;
+        std::size_t stacks = 0;
+        for (const auto& slot : slots) {
+            if (empty(slot) || slot.item != item.item) continue;
+            if (!slot.stackable) return std::nullopt;
+            ++stacks;
+            room = slot.count > room ? -1 : room - slot.count;
+        }
+        const auto kept = room < 0 ? keep_smallest(slots, item.item, item.limit - item.count) : stacks;
+        clears += stacks - kept;
+        if (!kept) ++needed;
+    }
+    // 清空某种物品的最后一堆后，来货要重新占一格。每种来货至多保留一格即可，
+    // 其余格都能移走，因此缺格数与超量所需清理数取较大值即可同时满足两项约束。
+    return std::max(clears, needed > free ? needed - free : 0);
+}
 
 SlotStatus move_slot(Slot& from, Slot& to, std::int32_t amount) noexcept {
     if (&from == &to || !valid(from) || !valid(to) || amount <= 0 || amount > from.count)
