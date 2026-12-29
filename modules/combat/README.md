@@ -10,6 +10,7 @@
 | [resolve_heal](include/gametools/combat/heal.hpp) | 治疗封顶，常量时间 | [heal](tests/heal_test.cpp) |
 | [collect_hit_slices](include/gametools/combat/hit_window.hpp) | 按动作进度求本步有效攻击时段，按窗口数线性计算 | [hit_window](tests/hit_window_test.cpp) |
 | [ticks_before](include/gametools/combat/periodic.hpp) | 常量时间计算周期效果的到期次数、首跳和下一跳时刻 | [periodic](tests/periodic_test.cpp) |
+| [qualifies_for_credit](include/gametools/combat/contribution.hpp) | 常量时间核对贡献者的生命代次、时限和距离 | [contribution](tests/contribution_test.cpp) |
 | [resolve_contact](include/gametools/combat/contact.hpp) | 加入防御与韧性判定，内部只调用一次 `resolve_strike` | [contact](tests/contact_test.cpp) |
 | [Magazine](include/gametools/combat/magazine.hpp) | `can_reload` 判断有缺口且有备弹，`auto_reload` 额外要求空匣。`use` 开火或开始换弹，完成换弹时用最新快照调用 `finish_reload` 扣备弹 | [magazine](tests/magazine_test.cpp) |
 | [Draw](include/gametools/combat/draw.hpp) | 按蓄力时长和最短比例计算进度、可松弦时刻与威力。最短阶段只给基础威力，之后线性增加额外威力 | [draw](tests/draw_test.cpp) |
@@ -60,6 +61,12 @@ const auto result = resolve_contact(strike, before, defender, impact);
 `ticks_before(start_ms, end_ms, interval_ms, next_ms, before_ms)` 使用同一时间轴的非负整数毫秒。起点早于终点，间隔为正，待处理跳点 `next_ms` 须晚于起点。只统计 `[start_ms, end_ms)` 内严格早于 `before_ms` 的跳点。游戏可先处理此前的跳伤，再处理同一毫秒的到期、刷新和跳伤。
 
 例如 `ticks_before(0, 2500, 1000, 1000, 3000)` 返回 1000 和 2000 毫秒两跳，下一跳仍为 3000。即使待处理跳点已达到或越过终点，输入仍合法。无到期跳时 `count` 为零，`first_ms` 与 `next_ms` 保留输入的待处理跳点。非法输入或下一跳溢出时同样不推进，并返回 `valid == false`。游戏负责叠层、计时和逐跳提交，目标失效时停止。
+
+## 贡献资格
+
+`qualifies_for_credit` 要求命中时和结算时的生命代次相同且为正。结算时刻和截止时刻取同一时间轴的秒数。距离平方与奖励半径平方用相同单位，恰好在半径上仍有效。以上四个量须为非负有限数。非法输入返回 `false`，不更改快照。
+
+例如 `qualifies_for_credit({3, 3, 15., 15., 25., 25., Deadline::Inclusive})` 在截止时刻仍有效。改用 `Deadline::Exclusive` 时已过期。只清理过期贡献时可将两个距离平方都设为零，等结算时再读取现场距离。游戏决定是否在场、任务归属、是否授奖和如何去重。
 
 ## 时间线与调参
 

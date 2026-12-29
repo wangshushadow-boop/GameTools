@@ -6,6 +6,13 @@ int main() {
     const Ingredient inputs[]{{0, 1}, {0, 2}, {1, 2}};
     const Ingredient outputs[]{{2, 2}, {2, 1}};
     using Counts = std::array<std::int32_t, 3>;
+    const Counts batch_stock{7, 0, 15}, cost{2, 0, 3};
+    if (max_batches(cost, batch_stock, 2, 7) != 3 || max_batches(cost, batch_stock, 2, 5) != 2 ||
+        max_batches(cost, batch_stock, 2, 1) || max_batches(cost, batch_stock, 1, 0) ||
+        max_batches(cost, batch_stock, 0, 3) || max_batches(cost, {}, 1, 3) ||
+        max_batches(Counts{}, batch_stock, 1, 1) || max_batches(Counts{-1, 1, 0}, batch_stock, 1, 2) ||
+        max_batches(cost, Counts{4, -1, 4}, 1, 3) ||
+        max_batches(Counts{1, 0, 0}, Counts{INT32_MAX, 0, 0}, 1, INT32_MAX) != INT32_MAX) return 50;
     using Lines = std::array<RecipeLine, 4>;
     const RecipeLine guard{7, 8, 9};
     Lines lines{guard, guard, guard, guard};
