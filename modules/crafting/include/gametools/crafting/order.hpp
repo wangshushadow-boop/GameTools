@@ -36,7 +36,11 @@ struct OrderDelivery { bool output, refund; };
            (!product || (output >= 0 && output <= limit)) && (!refund || (input >= 0 && input <= limit));
 }
 
-// 同一工单的成品与退料互斥，多个工单互相独立。累加每种物品的最坏交付量。
+// 同一工单的成品与退料互斥。查询单项预留时，任一侧缺少该物品按零计。
+[[nodiscard]] std::int32_t delivery_bound(std::span<const std::int32_t> output,
+                                          std::span<const std::int32_t> refund, std::size_t item) noexcept;
+
+// 多个工单互相独立，按物品累加每单的预留量。
 // 每张工单至少有一种结果。输入非空时必须与上限等长且不与其重叠，拒绝时不改上限。
 [[nodiscard]] bool reserve_delivery(std::span<std::int32_t> totals,
                                     std::span<const std::int32_t> output,

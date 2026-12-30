@@ -3,17 +3,20 @@
 
 namespace gametools::crafting {
 
+std::int32_t delivery_bound(std::span<const std::int32_t> output,
+                            std::span<const std::int32_t> refund, std::size_t item) noexcept {
+    return std::max(item < output.size() ? output[item] : 0, item < refund.size() ? refund[item] : 0);
+}
+
 bool reserve_delivery(std::span<std::int32_t> totals, std::span<const std::int32_t> output,
                       std::span<const std::int32_t> refund) noexcept {
     if ((output.empty() && refund.empty()) || (!output.empty() && output.size() != totals.size()) ||
         (!refund.empty() && refund.size() != totals.size())) return false;
-    const auto amount = [](auto items, std::size_t i) { return items.empty() ? 0 : items[i]; };
     for (std::size_t i = 0; i < totals.size(); ++i) {
-        const auto a = amount(output, i), b = amount(refund, i);
-        if (totals[i] < 0 || a < 0 || b < 0 || std::max(a,b) > INT32_MAX - totals[i]) return false;
+        if (totals[i] < 0 || (!output.empty() && output[i] < 0) || (!refund.empty() && refund[i] < 0) ||
+            delivery_bound(output, refund, i) > INT32_MAX - totals[i]) return false;
     }
-    for (std::size_t i = 0; i < totals.size(); ++i)
-        totals[i] += std::max(amount(output, i), amount(refund, i));
+    for (std::size_t i = 0; i < totals.size(); ++i) totals[i] += delivery_bound(output, refund, i);
     return true;
 }
 
