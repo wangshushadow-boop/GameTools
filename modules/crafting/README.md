@@ -14,7 +14,7 @@
 
 [工单接口](include/gametools/crafting/order.hpp)返回下一阶段，调用方在库存操作成功后提交。计时、设施检查、库存格位、工单编号和请求去重由游戏管理。见[工单测试](tests/order_test.cpp)。
 
-`can_start_order` 和 `can_collect_order` 只判断阶段是否允许开工或领取。下调单种物品上限时，用 `fits_order_capacity` 核对待领数量。`Running` 时分别检查投入和产出，`Ready` 只检查产出，`Refund` 只检查投入。
+`can_start_order` 和 `can_collect_order` 只判断阶段是否允许开工或领取。`order_delivery(stage, refundable)` 给出应预留的交付结果。加工时为成品预留，可能中断退料时还要为原料预留。完工或退料后只认已确定的结果。下调物品上限时，`fits_order_capacity` 对加工中的工单始终核对投入和产出。
 
 | 调用 | 规则 |
 | --- | --- |

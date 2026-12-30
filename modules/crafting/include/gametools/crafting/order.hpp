@@ -19,16 +19,21 @@ struct OrderPlan {
     return stage == OrderStage::Ready || stage == OrderStage::Refund;
 }
 
-// 下调单种物品容量时，仍须容纳工单可能交付的整笔数量。退料与成品只会领取其一。
+// 运行时可能有两种互斥结果。结算后只认已确定的结果，不再受设施状态影响。
+struct OrderDelivery { bool output, refund; };
+
+[[nodiscard]] constexpr OrderDelivery order_delivery(OrderStage stage, bool refundable) noexcept {
+    return {stage == OrderStage::Ready || stage == OrderStage::Running,
+            stage == OrderStage::Refund || (stage == OrderStage::Running && refundable)};
+}
+
+// 下调容量时保护所有在途工单的投入和产出，避免新上限破坏已有快照。
 [[nodiscard]] constexpr bool fits_order_capacity(OrderStage stage, std::int32_t input,
                                                 std::int32_t output, std::int32_t limit) noexcept {
     if (limit < 0) return false;
-    switch (stage) {
-    case OrderStage::Running: return input >= 0 && input <= limit && output >= 0 && output <= limit;
-    case OrderStage::Ready: return output >= 0 && output <= limit;
-    case OrderStage::Refund: return input >= 0 && input <= limit;
-    default: return can_start_order(stage);
-    }
+    const auto [product, refund] = order_delivery(stage, true);
+    return (product || refund || can_start_order(stage)) &&
+           (!product || (output >= 0 && output <= limit)) && (!refund || (input >= 0 && input <= limit));
 }
 
 // 同一工单的成品与退料互斥，多个工单互相独立。累加每种物品的最坏交付量。

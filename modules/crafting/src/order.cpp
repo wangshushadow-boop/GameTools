@@ -53,7 +53,7 @@ OrderPlan plan_collection(OrderStage stage, std::span<const std::int32_t> inputs
                           std::span<const std::int32_t> outputs, std::span<std::int32_t> received) noexcept {
     if (!can_collect_order(stage)) return {OrderStatus::InvalidTransition, stage};
 
-    const auto amounts = stage == OrderStage::Ready ? outputs : inputs;
+    const auto amounts = order_delivery(stage, false).output ? outputs : inputs;
     const OrderPlan invalid{OrderStatus::InvalidInput, stage};
     if (inputs.size() != received.size() || outputs.size() != received.size()) return invalid;
     bool any = false;

@@ -7,6 +7,11 @@ int main() {
     using Status = OrderStatus;
     using Counts = std::array<std::int32_t, 3>;
 
+    static_assert(order_delivery(Stage::Running, false).output && !order_delivery(Stage::Running, false).refund);
+    static_assert(order_delivery(Stage::Running, true).refund && order_delivery(Stage::Refund, false).refund);
+    static_assert(!fits_order_capacity(Stage::Running, 4, 2, 3) && fits_order_capacity(Stage::Ready, 4, 2, 3));
+    static_assert(!fits_order_capacity(Stage(255), 0, 0, 0) && !fits_order_capacity(Stage::Idle, 0, 0, -1));
+
     // 第一种原料同时也是产物。扣完两份还剩两份，可以再装三份。
     const Ingredient costs[]{{0, 2}, {1, 1}};
     const Ingredient products[]{{0, 3}, {2, 2}};
