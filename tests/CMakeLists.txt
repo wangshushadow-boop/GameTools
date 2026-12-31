@@ -25,7 +25,7 @@ endfunction()
 if(TARGET GameTools::Action)
     gametools_test(action.core ../modules/action/tests/action_test.cpp Action)
 endif()
-gametools_module_tests(Action combo interaction)
+gametools_module_tests(Action combo interaction progress)
 
 gametools_module_tests(Crafting recipe order)
 gametools_module_tests(Attributes value)

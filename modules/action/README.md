@@ -4,6 +4,8 @@
 
 链接 `GameTools::Action`。动画、物理、状态复制、输入采样、消耗、冷却和伤害由游戏处理。全部入口均为 `noexcept`，无全局状态和堆分配。
 
+[分步动作时限](include/gametools/action/progress.hpp)由调用方给出初始截止值。`advance` 只接受递增步骤或首次完成，回执到期后失效。所有时刻与窗口使用同一单调时钟和单位。
+
 ## 交互目标选择
 
 游戏筛选候选目标，逐项将可执行性和距离平方传给 [`prefer_interaction`](include/gametools/action/interaction.hpp)。首项比较时传 `std::nullopt`。返回 `true` 时用候选替换当前项。可执行项优先，同类选较近者，等距保留先到者。负数或非有限距离无效。若所有目标都不可执行，游戏仍能用最近一项解释原因。执行前由游戏重新校验权限和目标状态。
