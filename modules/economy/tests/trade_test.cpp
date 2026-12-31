@@ -44,5 +44,11 @@ int main() {
     if (!check(-1, 1, Status::InvalidInput, -1) || !check(10, -11, Status::InsufficientFunds, 10) ||
         !check(INT64_MAX, INT64_MIN, Status::InsufficientFunds, INT64_MAX) ||
         !check(INT64_MAX, 1, Status::Overflow, INT64_MAX)) return 10;
+    const auto paid = plan_balances(8, -8, 2, -2);
+    if (paid.status != Status::Success || paid.first_after || paid.second_after) return 11;
+    const auto shortfall = plan_balances(8, -8, 1, -2);
+    if (shortfall.status != Status::InsufficientFunds || shortfall.first_after != 8 || shortfall.second_after != 1) return 12;
+    const auto invalid = plan_balances(-1, 1, INT64_MAX, 1);
+    if (invalid.status != Status::InvalidInput || invalid.first_after != -1 || invalid.second_after != INT64_MAX) return 13;
     return 0;
 }

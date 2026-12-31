@@ -10,6 +10,15 @@ BalancePlan plan_balance(std::int64_t balance, std::int64_t delta) noexcept {
     return {TradeStatus::Success, balance + delta};
 }
 
+BalancePair plan_balances(std::int64_t first, std::int64_t first_delta,
+                          std::int64_t second, std::int64_t second_delta) noexcept {
+    const auto a = plan_balance(first, first_delta);
+    if (a.status != TradeStatus::Success) return {a.status, first, second};
+    const auto b = plan_balance(second, second_delta);
+    if (b.status != TradeStatus::Success) return {b.status, first, second};
+    return {TradeStatus::Success, a.balance_after, b.balance_after};
+}
+
 Quote quote(std::int64_t unit_price, std::int32_t quantity, std::int32_t fee_bp) noexcept {
     constexpr std::int32_t scale = 10000;
     if (unit_price < 0 || quantity <= 0 || fee_bp < 0 || fee_bp > scale) {
@@ -32,11 +41,8 @@ Settlement plan_settlement(std::int64_t unit_price, std::int32_t quantity,
     }
     const auto order = quote(unit_price, quantity, fee_bp);
     if (order.status != TradeStatus::Success) return {order.status, order, buyer_balance, seller_balance};
-    const auto seller = plan_balance(seller_balance, order.seller_gets);
-    if (seller.status != TradeStatus::Success) return {seller.status, order, buyer_balance, seller_balance};
-    const auto buyer = plan_balance(buyer_balance, -order.buyer_pays);
-    if (buyer.status != TradeStatus::Success) return {buyer.status, order, buyer_balance, seller_balance};
-    return {TradeStatus::Success, order, buyer.balance_after, seller.balance_after};
+    const auto balances = plan_balances(seller_balance, order.seller_gets, buyer_balance, -order.buyer_pays);
+    return {balances.status, order, balances.second_after, balances.first_after};
 }
 
 } // namespace gametools::economy
