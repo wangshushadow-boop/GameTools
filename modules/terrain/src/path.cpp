@@ -1,22 +1,16 @@
 #include <gametools/terrain/path.hpp>
 #include <algorithm>
-#include <cmath>
+#include <gametools/math/vector_ops.hpp>
 #include <utility>
 
 namespace gametools::terrain {
-namespace {
-
-double squared_distance(Point a, Point b) noexcept {
-    const double x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
-    return x * x + y * y + z * z;
-}
-
-} // namespace
+using namespace math::vector_ops;
 
 std::optional<PathHit> closest_on_path(Point position, std::span<const Point> path) noexcept {
     if (path.empty()) return std::nullopt;
     PathHit hit{0, path.front(), 0, 0};
-    double nearest = squared_distance(position, hit.closest);
+    const auto offset = subtract(position, hit.closest);
+    double nearest = dot(offset, offset);
     if (!std::isfinite(nearest)) return std::nullopt;
     for (std::size_t i = 1; i < path.size(); ++i) {
         Point a = path[i - 1], b = path[i];
@@ -24,16 +18,17 @@ std::optional<PathHit> closest_on_path(Point position, std::span<const Point> pa
         // 折返重合的线段沿同一方向投影，避免正反插值的舍入差改变归属。
         const bool reversed = b < a;
         if (reversed) std::swap(a, b);
-        const double squared = squared_distance(a, b);
+        const auto edge = subtract(b, a);
+        const double squared = dot(edge, edge);
         if (!std::isfinite(squared) || squared == 0) return std::nullopt;
-        double projection = 0;
-        for (int k = 0; k < 3; ++k) projection += (position[k] - a[k]) * (b[k] - a[k]);
+        const double projection = dot(subtract(position, a), edge);
         if (!std::isfinite(projection)) return std::nullopt;
 
         const double t = std::clamp(projection, 0., squared) / squared;
         Point closest{};
         for (int k = 0; k < 3; ++k) closest[k] = std::lerp(a[k], b[k], t);
-        const double candidate = squared_distance(position, closest);
+        const auto gap = subtract(position, closest);
+        const double candidate = dot(gap, gap);
         if (!std::isfinite(candidate)) return std::nullopt;
         if (candidate < nearest) {
             nearest = candidate;

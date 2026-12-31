@@ -1,6 +1,7 @@
 #pragma once
 #include <gametools/building/rigid.hpp>
 #include <gametools/math/rotation.hpp>
+#include <gametools/math/vector_ops.hpp>
 #include <algorithm>
 #include <cmath>
 #include <numeric>
@@ -9,13 +10,8 @@ namespace gametools::building::detail {
 
 inline math::Quat quat(LocalRotation q) noexcept { return {q[0], q[1], q[2], q[3]}; }
 
-inline bool finite(LocalPoint p) noexcept {
-    return std::isfinite(p[0]) && std::isfinite(p[1]) && std::isfinite(p[2]);
-}
-
-inline double dot(LocalPoint a, LocalPoint b) noexcept {
-    return a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
-}
+using math::vector_ops::finite;
+using math::vector_ops::dot;
 
 inline bool valid_pose(const RigidPose& pose) noexcept {
     const auto [x,y,z,w] = pose.rotation;

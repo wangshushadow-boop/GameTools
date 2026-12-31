@@ -14,6 +14,8 @@ using GridKey = std::array<std::int64_t, 3>;
 struct GridRange {
     GridKey min, max; // 三轴均含两端。
 
+    // 按轴检查枚举预算。空区间为零，超预算时返回空值。
+    [[nodiscard]] std::optional<std::size_t> cell_count(std::size_t limit) const noexcept;
     bool operator==(const GridRange&) const = default;
 };
 

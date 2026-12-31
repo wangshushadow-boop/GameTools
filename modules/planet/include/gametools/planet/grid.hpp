@@ -25,6 +25,8 @@ public:
     [[nodiscard]] static std::optional<SphereGrid> build(unsigned subdivisions);
     [[nodiscard]] std::span<const Point> directions() const noexcept { return directions_; }
     [[nodiscard]] std::span<const Triangle> triangles() const noexcept;
+    // 单位球上最长的共边弦长。乘以实际半径即可确定顶点插值的保守影响范围。
+    [[nodiscard]] double max_chord() const noexcept { return max_chord_; }
     // 与指定顶点共边的顶点编号，升序排列。越界时返回空视图。
     [[nodiscard]] std::span<const std::uint32_t> neighbors(std::size_t vertex) const noexcept;
     // 共边或共点优先较小面号。零向量或非有限方向返回空值。
@@ -39,6 +41,7 @@ private:
     std::vector<Point> directions_;
     std::vector<std::vector<Triangle>> levels_;
     std::vector<Ring> rings_;
+    double max_chord_ = 0;
 };
 
 } // namespace gametools::planet

@@ -1,5 +1,6 @@
 #pragma once
 #include <gametools/math/space.hpp>
+#include <gametools/math/vector_ops.hpp>
 #include <array>
 #include <cstddef>
 
@@ -24,11 +25,9 @@ namespace gametools::math {
 
 // 高频路径已保证 q 为单位四元数且中间量有限。外部未校验的输入使用 rotate。
 [[nodiscard]] constexpr std::array<double, 3> rotate_unit(Quat q, std::array<double, 3> v) noexcept {
-    const auto cross = [q](const std::array<double, 3>& p) {
-        return std::array{q.y*p[2] - q.z*p[1], q.z*p[0] - q.x*p[2], q.x*p[1] - q.y*p[0]};
-    };
-    const auto a = cross(v);
-    const auto b = cross(a);
+    const std::array axis{q.x, q.y, q.z};
+    const auto a = vector_ops::cross(axis, v);
+    const auto b = vector_ops::cross(axis, a);
     for (int i = 0; i < 3; ++i) v[i] += 2 * (q.w*a[i] + b[i]);
     return v;
 }

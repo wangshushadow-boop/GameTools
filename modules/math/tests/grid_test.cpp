@@ -37,8 +37,13 @@ int main() {
         }
     };
 
-    check(grid_range({{-24, -23, 0}, {0, 24, 0}}, 24) ==
-          GridRange{{-2, -1, -1}, {0, 1, 0}}, __LINE__);
+    const GridRange bounds{{-2, -1, -1}, {0, 1, 0}};
+    check(grid_range({{-24, -23, 0}, {0, 24, 0}}, 24) == bounds, __LINE__);
+    check(bounds.cell_count(18) == 18 && !bounds.cell_count(17), __LINE__);
+    check(!GridRange{{}, {}}.cell_count(0) && GridRange{{1,0,0}, {}}.cell_count(0) == 0, __LINE__);
+    check(GridRange{{0,0,1}, {1,2,0}}.cell_count(0) == 0, __LINE__);
+    const GridRange extreme{{INT64_MIN, 0, 0}, {INT64_MAX, 0, 0}};
+    check(!extreme.cell_count(std::numeric_limits<std::size_t>::max()), __LINE__);
     // 小数边长的格面按键乘以边长确定，格面两侧不能因除法舍入而合并。
     const double face = 3 * .1;
     const std::array<double, 3> point{std::nextafter(face, 0.), face, std::nextafter(face, 1.)};

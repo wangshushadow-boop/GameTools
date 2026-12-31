@@ -20,12 +20,15 @@ int main() {
         if (grid->locate({}) || grid->locate({0, std::numeric_limits<double>::infinity(), 1}) ||
             !grid->neighbors(points.size()).empty()) return 1;
 
+        double longest = 0;
         for (std::size_t i = 0; i < points.size(); ++i) {
             const auto ring = grid->neighbors(i);
             if (ring.size() != (i < 12 ? 5 : 6) || !std::ranges::is_sorted(ring) ||
                 std::ranges::adjacent_find(ring) != ring.end()) return 1;
             for (const auto j : ring) {
                 if (j == i || !std::ranges::binary_search(grid->neighbors(j), i)) return 1;
+                longest = std::max(longest, std::hypot(points[i][0] - points[j][0],
+                    points[i][1] - points[j][1], points[i][2] - points[j][2]));
             }
             const auto sample = grid->locate(points[i]);
             if (!sample || sample->triangle >= faces.size()) return 1;
@@ -34,6 +37,7 @@ int main() {
                 if (std::abs(sample->weights[k] - (face[k] == i ? 1. : 0.)) > 1e-12) return 1;
             }
         }
+        if (std::abs(grid->max_chord() - longest) > 1.e-14) return 1;
 
         // 取各面的第一条边，检查共边中点的面号与两个共用顶点的权重。
         for (std::size_t i = 0; i < faces.size(); ++i) {

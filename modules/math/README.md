@@ -53,6 +53,7 @@
 [grid.hpp](include/gametools/math/grid.hpp) 按连续空间查询等边立方块。原点是格网顶点，边长 `edge` 与输入坐标同单位。块键 `GridKey` 是按 X、Y、Z 排列的三个有符号 64 位整数，可直接传给 [Voxel 的采样范围查询](../voxel/README.md#共享格点与采样范围)。两个模块可以独立使用。
 
 - `grid_range(bounds, edge, margin)` 返回闭盒覆盖的最小和最大块键。各侧外扩量 `margin` 默认为零。每轴范围为 `ceil((min − margin) / edge) − 1` 到 `floor((max + margin) / edge)`，含两端。实现按格面到原端点的距离复核边界。可用于移动扫掠盒或施工区域的粗筛。
+- `range.cell_count(limit)` 检查三轴闭区间的枚举预算，返回格子数。超出上限返回空值，空区间返回零。
 - `query_grid_sphere(center, radius, edge, max_candidates, hits)` 先求球的外接盒范围，再用点到块闭盒的最短距离平方筛选。相切也命中。成功时返回 `true`，用按 X、Y、Z 字典序排列且不重复的 `{key, distance_squared}` 覆盖输出。只查一次最大半径即可用各层半径的平方区分远近。
 
 闭盒用于查找所有接触块。半径为零时，点在块内、共享面、棱、角上分别命中 1、2、4、8 块。若只需一个单元的归属块，用 `voxel::split_cell`。见[联合示例](../../examples/chunk_region.cpp)。

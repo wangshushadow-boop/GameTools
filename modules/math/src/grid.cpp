@@ -1,5 +1,5 @@
 #include <gametools/math/grid.hpp>
-#include <gametools/math/polygon.hpp>
+#include <gametools/math/vector_ops.hpp>
 #include <gametools/math/rotation.hpp>
 #include <algorithm>
 #include <cmath>
@@ -19,17 +19,6 @@ std::optional<std::int64_t> last_key(double point, double edge, double margin) n
     else if (static_cast<double>(key + 1) * edge - point <= margin) ++key;
     if (!std::isfinite(static_cast<double>(key + 1) * edge)) return std::nullopt;
     return key;
-}
-
-std::optional<std::size_t> cell_count(const GridRange& range, std::size_t limit) noexcept {
-    std::size_t count = 1;
-    for (int d = 0; d < 3; ++d) {
-        const auto width = range.max[d] - range.min[d] + 1;
-        if (width <= 0) return 0;
-        if (std::cmp_greater(width, limit / count)) return std::nullopt;
-        count *= static_cast<std::size_t>(width);
-    }
-    return count;
 }
 
 // 编辑只枚举与窗口有体积交叠的格子，排除紧贴窗口外侧的格子。
@@ -54,9 +43,9 @@ std::optional<SweepFrame> project(const CylinderSweep& tool) noexcept {
         !(tool.depth > 0) || !std::isfinite(tool.depth)) return std::nullopt;
     SweepFrame frame;
     frame.normal = {n->x, n->y, n->z};
-    frame.path = polygon_detail::delta(tool.end, tool.start);
+    frame.path = vector_ops::subtract(tool.end, tool.start);
     const auto& axis = frame.normal;
-    const double offset = polygon_detail::dot(frame.path, axis);
+    const double offset = vector_ops::dot(frame.path, axis);
     for (int d = 0; d < 3; ++d) {
         frame.path[d] -= offset*axis[d];
         // 圆盘沿坐标轴的投影半宽，叠加路径位移和单向钻入深度。
@@ -65,12 +54,25 @@ std::optional<SweepFrame> project(const CylinderSweep& tool) noexcept {
         frame.region.min[d] = tool.start[d]+std::min(0., frame.path[d])+std::min(0., advance)-reach;
         frame.region.max[d] = tool.start[d]+std::max(0., frame.path[d])+std::max(0., advance)+reach;
     }
-    frame.length_squared = polygon_detail::dot(frame.path, frame.path);
+    frame.length_squared = vector_ops::dot(frame.path, frame.path);
     if (!frame.region.valid() || !std::isfinite(frame.length_squared)) return std::nullopt;
     return frame;
 }
 
 } // namespace
+
+std::optional<std::size_t> GridRange::cell_count(std::size_t limit) const noexcept {
+    for (int d = 0; d < 3; ++d)
+        if (max[d] < min[d]) return 0;
+    std::size_t count = 1;
+    for (int d = 0; d < 3; ++d) {
+        // 支持跨零的完整有符号键域，在加一之前检查预算。
+        const auto span = static_cast<std::uint64_t>(max[d]) - static_cast<std::uint64_t>(min[d]);
+        if (span >= limit / count) return std::nullopt;
+        count *= static_cast<std::size_t>(span) + 1;
+    }
+    return count;
+}
 
 std::optional<GridRange> grid_range(const Aabb& bounds, double edge, double margin) noexcept {
     if (!bounds.valid() || !std::isfinite(edge) || edge <= 0 ||
@@ -95,7 +97,7 @@ bool query_grid_sphere(std::array<double, 3> center, double radius, double edge,
     const auto range = grid_range({center, center}, edge, radius);
     if (!range) return false;
 
-    const auto count = cell_count(*range, max_candidates);
+    const auto count = range->cell_count(max_candidates);
     if (!count || *count > hits.max_size()) return false;
     hits.reserve(*count);
     hits.clear();
@@ -153,7 +155,7 @@ std::optional<std::vector<Aabb>> enclosed_grid_boxes(const Aabb& bounds, const A
         if (!crop(d, window.min[d], window.max[d])) return result;
         if (!edit_axis(range, d, window, step, epsilon)) return std::nullopt;
     }
-    const auto count = cell_count(range, max_cells);
+    const auto count = range.cell_count(max_cells);
     if (!count || *count > result.max_size()) return std::nullopt;
     if (!*count) return result;
     if (aligned) return std::vector<Aabb>{window};
@@ -207,7 +209,7 @@ static std::optional<std::vector<Aabb>> convex_cells(const Aabb& bounds, const A
     GridRange range;
     for (int d = 0; d < 3; ++d)
         if (!edit_axis(range, d, *window, step, 0)) return std::nullopt;
-    const auto count = cell_count(range, max_cells);
+    const auto count = range.cell_count(max_cells);
     if (!count || *count > result.max_size()) return std::nullopt;
     if (!*count) return result;
 
@@ -253,8 +255,8 @@ std::optional<std::vector<Aabb>> sweep_grid_boxes(const Aabb& bounds, const Cyli
     return convex_cells(bounds,frame->region,step,max_cells,[&](const Aabb& box) {
         std::array<double,3> point;
         for (int d = 0; d < 3; ++d) point[d] = std::midpoint(box.min[d],box.max[d]);
-        using polygon_detail::dot;
-        auto v = polygon_detail::delta(point, tool.start);
+        using vector_ops::dot;
+        auto v = vector_ops::subtract(point, tool.start);
         const double height = dot(v, frame->normal);
         if (height < -epsilon || height >= tool.depth-epsilon) return false;
         for (int d = 0; d < 3; ++d) v[d] -= height*frame->normal[d];

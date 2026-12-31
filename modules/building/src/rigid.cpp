@@ -8,13 +8,8 @@ namespace {
 using detail::quat;
 using math::rotate_unit;
 
-LocalPoint add(LocalPoint a, LocalPoint b) noexcept {
-    return {a[0]+b[0], a[1]+b[1], a[2]+b[2]};
-}
-
-LocalPoint subtract(LocalPoint a, LocalPoint b) noexcept {
-    return {a[0]-b[0], a[1]-b[1], a[2]-b[2]};
-}
+using math::vector_ops::add;
+using math::vector_ops::subtract;
 
 bool valid_grip(LocalPoint p) noexcept {
     return std::abs(p[0]) <= 1. && std::abs(p[1]) <= 1. && std::abs(p[2]) <= 1.;

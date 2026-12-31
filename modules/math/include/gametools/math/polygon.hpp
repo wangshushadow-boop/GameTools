@@ -1,6 +1,6 @@
 ﻿#pragma once
 #include <algorithm>
-#include <cmath>
+#include <gametools/math/vector_ops.hpp>
 #include <utility>
 #include <vector>
 
@@ -15,21 +15,12 @@ struct polygon_storage {
 };
 
 namespace polygon_detail {
-template<class P> double dot(const P& a, const P& b) {
-    return a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
-}
-template<class P> P delta(const P& a, const P& b) {
-    return {a[0]-b[0], a[1]-b[1], a[2]-b[2]};
-}
-template<class P> P cross(const P& a, const P& b) {
-    return {a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]};
-}
+using namespace vector_ops;
 inline bool nonnegative(double x) { return x >= 0 && std::isfinite(x); }
 template<class P> bool valid_normal(const P& n) {
     const double d = dot(n,n);
     return d > 0 && std::isfinite(d);
 }
-template<class P> double length(const P& v) { return std::sqrt(dot(v,v)); }
 template<class P> void normalize(P& v, double squared) {
     const double scale = 1./std::sqrt(squared);
     for (int d = 0; d < 3; ++d) v[d] *= scale;
@@ -76,7 +67,7 @@ template<class Ring, class P>
         for (decltype(count) i = 2; i < count; ++i) {
             const auto& b = ring[i-1];
             const auto& c = ring[i];
-            const double weight = .5*dot(normal,cross(delta(b,a),delta(c,a)));
+            const double weight = .5*dot(normal,cross(subtract(b,a),subtract(c,a)));
             area += weight;
             if (centroid)
                 for (int d = 0; d < 3; ++d) moment[d] += (a[d]+b[d]+c[d])*(weight/3.);
@@ -102,8 +93,8 @@ struct ConvexFace {
         if (count < 3 || !valid_normal(normal) || !nonnegative(tolerance)) return false;
         auto prev = loop[count-1];
         for (const auto& p : loop) {
-            const auto out = cross(delta(p,prev),normal);
-            if (!(dot(delta(point,prev),out) <= tolerance*length(out))) return false;
+            const auto out = cross(subtract(p,prev),normal);
+            if (!(dot(subtract(point,prev),out) <= tolerance*length(out))) return false;
             prev = p;
         }
         return true;
@@ -128,7 +119,7 @@ template<class P, class Ring>
     auto result = a.loop;
     auto prev = b.loop[count-1];
     for (const auto& p : b.loop) {
-        auto out = cross(delta(p,prev),b.normal);
+        auto out = cross(subtract(p,prev),b.normal);
         prev = p;
         const double squared = dot(out,out);
         if (squared == 0 || squared < min_edge_squared) continue;
@@ -148,15 +139,15 @@ template<class Ring>
     if (na < 3 || nb < 3 || !nonnegative(tolerance) || !nonnegative(min_edge_squared)) return false;
     auto x = a[na-1];
     for (const auto& y : a) {
-        auto axis = delta(y,x);
+        auto axis = subtract(y,x);
         const double squared = dot(axis,axis);
         if (squared > 0 && squared >= min_edge_squared) {
             const double extent = std::sqrt(squared);
             normalize(axis,squared);
-            auto u = delta(b[nb-1],x);
+            auto u = subtract(b[nb-1],x);
             bool on_line = length(cross(u,axis)) <= tolerance;
             for (const auto& point : b) {
-                const auto v = delta(point,x);
+                const auto v = subtract(point,x);
                 const bool next_on_line = length(cross(v,axis)) <= tolerance;
                 if (on_line && next_on_line) {
                     const double p = dot(u,axis), q = dot(v,axis);
@@ -193,7 +184,7 @@ double subtract_convex(std::vector<Ring>& regions, const Ring& cutter, P normal,
     planes.reserve(count);
     P prev = cutter[count-1];
     for (const auto& p : cutter) {
-        auto axis = cross(delta(p,prev),normal);
+        auto axis = cross(subtract(p,prev),normal);
         prev = p;
         const double squared = dot(axis,axis);
         if (squared <= min_edge_squared) {

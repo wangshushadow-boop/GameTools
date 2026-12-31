@@ -5,13 +5,6 @@
 
 namespace gametools::planet {
 using namespace detail;
-namespace {
-
-bool finite(Point p) noexcept {
-    return std::isfinite(p[0]) && std::isfinite(p[1]) && std::isfinite(p[2]);
-}
-
-} // namespace
 
 std::optional<Point> radial_direction(Point position) noexcept {
     if (!finite(position)) return std::nullopt;

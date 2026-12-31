@@ -58,12 +58,19 @@ std::optional<SphereGrid> SphereGrid::build(unsigned subdivisions) {
 
     // 闭合网格的共边在相邻两面方向相反，逐面记录出边即得双向邻接。
     grid.rings_.resize(grid.directions_.size());
+    double longest_squared = 0;
     for (const auto& face : grid.triangles()) {
         for (int i = 0; i < 3; ++i) {
-            auto& ring = grid.rings_[face[i]];
-            ring.vertices[ring.count++] = face[(i + 1) % 3];
+            const auto a = face[i], b = face[(i + 1) % 3];
+            auto& ring = grid.rings_[a];
+            ring.vertices[ring.count++] = b;
+            if (a < b) {
+                const auto delta = detail::subtract(grid.directions_[a], grid.directions_[b]);
+                longest_squared = std::max(longest_squared, detail::dot(delta, delta));
+            }
         }
     }
+    grid.max_chord_ = std::sqrt(longest_squared);
     for (auto& ring : grid.rings_) {
         std::sort(ring.vertices.begin(), ring.vertices.begin() + ring.count);
     }
